@@ -1,0 +1,32 @@
+operations:
+  - name: add_8
+    attributes: []
+    inputs: [8, 8]
+    outputs: [8]
+    semantic_base: add
+  - name: ult_8
+    attributes: []
+    inputs: [8, 8]
+    outputs: [1]
+    semantic_base: ult
+  - name: select_8
+    attributes: []
+    inputs: [1, 8, 8]
+    outputs: [8]
+    semantic_base: select
+  - name: saturating_add_8
+    attributes: []
+    inputs: [8, 8]
+    outputs: [8]
+    semantic_func: saturating_add_body_8
+snippets:
+  - name: saturating_add_body_8
+    attributes: []
+    seq: |
+      1 8 left = input 0;
+      1 8 right = input 1;
+      1 8 sum = op add_8 left right;
+      1 1 carry = op ult_8 sum left;
+      1 8 maximum = const 255;
+      1 8 result = op select_8 carry maximum sum;
+      1 = output 0 result;

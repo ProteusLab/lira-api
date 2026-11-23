@@ -1,112 +1,126 @@
 # Basic operations
 
-All basic LIRA operations are inherited from the standard operation from the lira/arch module.
+The tables list 37 integer primitives. Each ID links to its behavior, examples,
+and backend caveats. Ports are positional. `w` is the common width, `i` is the
+input width, and `o` is the output width. See the [native syntax](lira_ir.md#native-statement-syntax).
 
-Below is an implementation of a standard operation in [python](../python/lira/arch.py):
+## Types
 
-```python3
-@dataclass
-class Operation(Component):
-    inputs: list[int]
-    outputs: list[int]
-    semantic_base: Optional[str] = None
-    semantic_func: Optional[str] = None
-    semantic_table: Optional[str] = None
-```
+`BV<n>` is an `n`-bit vector. `BV<1>` represents a predicate. Positive integer widths are part of the IR; backend width limits are separate.
 
-# Types
+## Name Conventions
 
-In general, base operations work on bit-vector (BV) values.
-
-Note: `BV<1>` is used instead of `Bool`.
-
-# Name Conventions
-
-Operations are grouped by operand signature.
-The `name` field follows the specific pattern.
+Constructors use `<id>_<w>` or `<id>_<i>_to_<o>`. Actual architecture names must be discovered from its operation definitions.
 
 ## Unary
 
-`BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<w> -> BV<w>`
 
-| Operation | Description |
-|-----------|-------------|
-| `not`     | bitwise NOT |
-| `neg`     | two's complement negation |
-| `popcnt`  | population count (number of set bits) |
-| `ctz`     | count trailing zeros |
-| `clz`     | count leading zeros |
-| `reverse` | reverse bit order |
+| ID | Meaning |
+| --- | --- |
+| [not](operations/reference.md#not) | bitwise complement |
+| [neg](operations/reference.md#neg) | modular negation |
+| [popcnt](operations/reference.md#popcnt) | population count |
+| [ctz](operations/reference.md#ctz) | count trailing zeros |
+| [clz](operations/reference.md#clz) | count leading zeros |
+| [reverse](operations/reference.md#reverse) | reverse bit order |
+
+Counts return w bits; clz(0) = ctz(0) = w. Reverse reverses bits.
 
 ## Binary
 
-`BV<n> BV<n> -> BV<n>` – `<semnatic_base>_<n>`
+`BV<w> BV<w> -> BV<w>`
 
-| Operation | Description |
-|-----------|-------------|
-| `add`     | addition |
-| `sub`     | subtraction |
-| `mul`     | multiplication |
-| `and`     | bitwise AND |
-| `orr`     | bitwise OR |
-| `xor`     | bitwise XOR |
-| `lsl`     | logical shift left |
-| `lsr`     | logical shift right |
-| `asr`     | arithmetic shift right |
-| `rem_u`   | unsigned remainder (`rem(a,0)=a`) |
-| `rem_s`   | signed remainder (`rem(a,0)=a`) |
-| `ror`     | rotate right |
-| `rol`     | rotate left |
+| ID | Meaning |
+| --- | --- |
+| [add](operations/reference.md#add) | modular addition |
+| [sub](operations/reference.md#sub) | modular subtraction |
+| [mul](operations/reference.md#mul) | low product |
+| [and](operations/reference.md#and) | bitwise AND |
+| [orr](operations/reference.md#orr) | bitwise OR |
+| [xor](operations/reference.md#xor) | bitwise exclusive OR |
+| [lsl](operations/reference.md#lsl) | logical left shift |
+| [lsr](operations/reference.md#lsr) | logical right shift |
+| [asr](operations/reference.md#asr) | arithmetic right shift |
+| [rem_u](operations/reference.md#rem_u) | unsigned remainder |
+| [rem_s](operations/reference.md#rem_s) | signed remainder |
+| [ror](operations/reference.md#ror) | rotate right |
+| [rol](operations/reference.md#rol) | rotate left |
+
+Arithmetic wraps at width `w`. Shift counts of `w` or more give zero or
+sign fill. Rotation counts wrap modulo `w`. Remainder by zero returns the
+numerator.
 
 ## Comparison
 
-`BV<n> BV<n> -> BV<1>` - `<semnatic_base>_<n>`
+`BV<w> BV<w> -> BV<1>`
 
-| Operation | Description |
-|-----------|-------------|
-| `eq`  | equality |x
-| `ne`  | not equal |
-| `slt` | signed less than |
-| `sle` | signed less or equal |
-| `sgt` | signed greater than |
-| `sge` | signed greater or equal |
-| `ult` | unsigned less than |
-| `ule` | unsigned less or equal |
-| `ugt` | unsigned greater than |
-| `uge` | unsigned greater or equal |
-| `add_overflow` | signed addition overflow |
-| `sub_overflow` | signed subtraction overflow |
+| ID | Meaning |
+| --- | --- |
+| [eq](operations/reference.md#eq) | bit-pattern equality |
+| [ne](operations/reference.md#ne) | bit-pattern inequality |
+| [slt](operations/reference.md#slt) | signed less than |
+| [sle](operations/reference.md#sle) | signed less or equal |
+| [sgt](operations/reference.md#sgt) | signed greater than |
+| [sge](operations/reference.md#sge) | signed greater or equal |
+| [ult](operations/reference.md#ult) | unsigned less than |
+| [ule](operations/reference.md#ule) | unsigned less or equal |
+| [ugt](operations/reference.md#ugt) | unsigned greater than |
+| [uge](operations/reference.md#uge) | unsigned greater or equal |
+| [add_overflow](operations/reference.md#add_overflow) | signed addition overflow |
+| [sub_overflow](operations/reference.md#sub_overflow) | signed subtraction overflow |
+
+Results are one bit. Overflow predicates test signed range, independently of unsigned carry/borrow.
 
 ## Ternary
 
-`BV<n> BV<n> BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<w> BV<w> BV<w> -> BV<w>`
 
-| Operation | Description |
-|-----------|-------------|
-| `div_u` | unsigned division: `div(a,b,c) = b != 0 ? a/b : c` |
-| `div_s` | signed division: `div(a,b,c) = b != 0 ? a/b : c` |
+| ID | Meaning |
+| --- | --- |
+| [div_u](operations/reference.md#div_u) | unsigned division with fallback |
+| [div_s](operations/reference.md#div_s) | signed division with fallback |
+
+All three inputs have width `w`. Division truncates toward zero. A zero
+divisor returns input 2. The signed minimum divided by -1 wraps to the
+minimum bit pattern.
 
 ## Select
 
-`BV<1> BV<n> BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<1> BV<w> BV<w> -> BV<w>`
 
-| Operation | Description |
-|-----------|-------------|
-| `select` | multiplexer: `select(cond, true, false)` |
+| ID | Meaning |
+| --- | --- |
+| [select](operations/reference.md#select) | conditional value selection |
+
+Port order is condition, if_true, if_false. Both branch values are already computed.
 
 ## Cast
 
-`BV<in> -> BV<out>` - `<semnatic_base>_<in>_to_<out>`
+`BV<i> -> BV<o>`
 
-| Operation | Description |
-|-----------|-------------|
-| `extract_low`  | extract low bits (`out` <= `in`) |
-| `extend_sign`  | sign-extend (`out` > `in`) |
-| `extend_zero`  | zero-extend (`out` > `in`) |
+| ID | Meaning |
+| --- | --- |
+| [extend_sign](operations/reference.md#extend_sign) | sign extension |
+| [extend_zero](operations/reference.md#extend_zero) | zero extension |
+| [extract_low](operations/reference.md#extract_low) | low-bit extraction |
+
+Extension requires `i < o`. Low-bit extraction requires `o <= i` and takes
+only the value.
 
 ## Derivatives
 
-Some compound operations are derived from the standard set and need semantic definitions in the LIRA architecture:
+Composite helpers need definitions in the selected architecture. The
+following recipes use the primitives above.
 
-- `extract(v, start, width)` = `extract_low(lsr(v, start), width)`
-- `concat(low, high)` = `orr(extend_zero(low, high_bits + low_bits), lsl(extend_zero(high, high_bits + low_bits), low_bits))`
+- **Extract** a field of width `m` at offset `lsb` by logically shifting the
+  value right by `lsb` and taking the low `m` bits.
+- **Concatenate** high and low inputs by zero-extending each to the combined
+  width, shifting the high input left by the low input's width, and OR-ing
+  the results.
+- **Insert** a width-`m` field into a width-`w` base by computing
+  `mask = ((2**m - 1) << lsb) mod 2**w`. Clear those bits with
+  `and(base, not(mask))` at width `w`, then OR in the field zero-extended
+  to `w` and shifted left by `lsb`. Use the unchanged field when `m = w`.
+- **Shifted OR** ORs the shifted field into the base. It gives the same
+  result as insertion when the destination field bits in the base are zero.

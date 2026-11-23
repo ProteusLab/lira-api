@@ -56,3 +56,10 @@ CMake interface targets (source-only, no compilation): `lira-python` `lira-rust`
 
 - [Python 3 examples](python/examples)
 - [Rust examples](rust/examples)
+
+## Documentation
+
+- [IR model, native syntax and effects](docs/lira_ir.md)
+- [Statement reference and pseudocode](docs/statements.md)
+- [Compact integer operation catalogue](docs/ir_ops.md)
+- [Detailed integer operation reference](docs/operations/reference.md)
