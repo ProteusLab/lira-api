@@ -33,19 +33,25 @@ class BaseOp(str, Enum):
     EXTEND_SIGN = "extend_sign"
     EXTEND_ZERO = "extend_zero"
     EXTRACT_LOW = "extract_low"
+    EXTRACT = "extract"
+    INSERT = "insert"
+    ORR_SHIFTED = "orr_shifted"
+    CONCAT_HI_LO = "concat_hi_lo"
     SELECT = "select"
-    POPCNT = "popcnt"
+    CNT = "cnt"
     CTZ = "ctz"
     CLZ = "clz"
-    REVERSE = "reverse"
+    REV = "rev"
     DIV_U = "div_u"
     DIV_S = "div_s"
     REM_U = "rem_u"
     REM_S = "rem_s"
     ROR = "ror"
     ROL = "rol"
-    ADD_OVERFLOW = "add_overflow"
-    SUB_OVERFLOW = "sub_overflow"
+    ADD_S_OVERFLOW = "add_s_overflow"
+    ADD_U_OVERFLOW = "add_u_overflow"
+    SUB_S_OVERFLOW = "sub_s_overflow"
+    SUB_U_OVERFLOW = "sub_u_overflow"
 
 
 def check_bits(value: int, name: str):
@@ -208,6 +214,91 @@ class ExtractLowOp(Operation):
         if self.outputs[0] > self.inputs[0]:
             raise TypeCheckError(
                 f"ExtractLow: output {self.outputs[0]} > input {self.inputs[0]}"
+            )
+
+
+class ExtractOp(Operation):
+    def __init__(self, in_bits: int, out_bits: int):
+        super().__init__(
+            name=f"{self.op_base.value}_{in_bits}_to_{out_bits}",
+            attributes=[],
+            inputs=[in_bits, in_bits],
+            outputs=[out_bits],
+            semantic_base=self.op_base.value,
+            semantic_func=None,
+            semantic_table=None,
+        )
+        self._check_signature()
+
+    @classmethod
+    def from_operation(cls, op: Operation) -> "ExtractOp":
+        return cls(op.inputs[0], op.outputs[0])._restore_from(op)
+
+    def _check_signature(self):
+        check_bits(self.inputs[0], "input")
+        check_bits(self.outputs[0], "output")
+        if self.outputs[0] > self.inputs[0]:
+            raise TypeCheckError(
+                f"Extract: output {self.outputs[0]} > input {self.inputs[0]}"
+            )
+
+
+class InsertOp(Operation):
+    def __init__(self, bits: int, val_bits: int):
+        super().__init__(
+            name=f"{self.op_base.value}_{bits}_{val_bits}",
+            attributes=[],
+            inputs=[bits, val_bits, bits],
+            outputs=[bits],
+            semantic_base=self.op_base.value,
+            semantic_func=None,
+            semantic_table=None,
+        )
+        self._check_signature()
+
+    @classmethod
+    def from_operation(cls, op: Operation) -> "InsertOp":
+        return cls(op.inputs[0], op.inputs[1])._restore_from(op)
+
+    def _check_signature(self):
+        check_bits(self.inputs[0], "input[0]")
+        check_bits(self.inputs[1], "input[1]")
+        check_bits(self.outputs[0], "output")
+        if not (self.inputs[0] == self.inputs[2] == self.outputs[0]):
+            raise TypeCheckError(
+                f"InsertOp: inputs {self.inputs} != output {self.outputs[0]}"
+            )
+        if self.inputs[1] > self.inputs[0]:
+            raise TypeCheckError(
+                f"InsertOp: val width {self.inputs[1]} > base width {self.inputs[0]}"
+            )
+
+
+class ConcatHiLoOp(Operation):
+    def __init__(self, hi_bits: int, lo_bits: int):
+        super().__init__(
+            name=f"{self.op_base.value}_{hi_bits + lo_bits}_{hi_bits}_{lo_bits}",
+            attributes=[],
+            inputs=[hi_bits, lo_bits],
+            outputs=[hi_bits + lo_bits],
+            semantic_base=self.op_base.value,
+            semantic_func=None,
+            semantic_table=None,
+        )
+        self._check_signature()
+
+    @classmethod
+    def from_operation(cls, op: Operation) -> "ConcatHiLoOp":
+        return cls(op.inputs[0], op.inputs[1])._restore_from(op)
+
+    def _check_signature(self):
+        check_bits(self.inputs[0], "input[0]")
+        check_bits(self.inputs[1], "input[1]")
+        check_bits(self.outputs[0], "output")
+        if self.outputs[0] != self.inputs[0] + self.inputs[1]:
+            raise TypeCheckError(
+                f"ConcatHiLoOp: output {self.outputs[0]} != "
+                f"{self.inputs[0]} + {self.inputs[1]}"
             )
 
 
@@ -380,7 +471,7 @@ class ExtractLow(ExtractLowOp):
 
 
 class Popcnt(UnaryOp):
-    op_base: ClassVar[BaseOp] = BaseOp.POPCNT
+    op_base: ClassVar[BaseOp] = BaseOp.CNT
 
     def __init__(self, bits: int):
         super().__init__(bits)
@@ -401,7 +492,7 @@ class Clz(UnaryOp):
 
 
 class Reverse(UnaryOp):
-    op_base: ClassVar[BaseOp] = BaseOp.REVERSE
+    op_base: ClassVar[BaseOp] = BaseOp.REV
 
     def __init__(self, bits: int):
         super().__init__(bits)
@@ -435,15 +526,29 @@ class Rol(BinaryOp):
         super().__init__(bits)
 
 
-class AddOverflow(CmpOp):
-    op_base: ClassVar[BaseOp] = BaseOp.ADD_OVERFLOW
+class AddSOverflow(CmpOp):
+    op_base: ClassVar[BaseOp] = BaseOp.ADD_S_OVERFLOW
 
     def __init__(self, bits: int):
         super().__init__(bits)
 
 
-class SubOverflow(CmpOp):
-    op_base: ClassVar[BaseOp] = BaseOp.SUB_OVERFLOW
+class AddUOverflow(CmpOp):
+    op_base: ClassVar[BaseOp] = BaseOp.ADD_U_OVERFLOW
+
+    def __init__(self, bits: int):
+        super().__init__(bits)
+
+
+class SubSOverflow(CmpOp):
+    op_base: ClassVar[BaseOp] = BaseOp.SUB_S_OVERFLOW
+
+    def __init__(self, bits: int):
+        super().__init__(bits)
+
+
+class SubUOverflow(CmpOp):
+    op_base: ClassVar[BaseOp] = BaseOp.SUB_U_OVERFLOW
 
     def __init__(self, bits: int):
         super().__init__(bits)
@@ -491,6 +596,50 @@ class Select(Operation):
     @classmethod
     def from_operation(cls, op: Operation) -> "Select":
         return cls(op.inputs[1])._restore_from(op)
+
+
+class Extract(ExtractOp):
+    op_base: ClassVar[BaseOp] = BaseOp.EXTRACT
+
+    def __init__(self, in_bits: int, out_bits: int):
+        super().__init__(in_bits, out_bits)
+
+
+class Insert(InsertOp):
+    op_base: ClassVar[BaseOp] = BaseOp.INSERT
+
+    def __init__(self, bits: int, val_bits: int):
+        super().__init__(bits, val_bits)
+
+
+class OrrShifted(InsertOp):
+    op_base: ClassVar[BaseOp] = BaseOp.ORR_SHIFTED
+
+    def __init__(self, bits: int, val_bits: int):
+        super().__init__(bits, val_bits)
+
+
+class ConcatHiLo(ConcatHiLoOp):
+    op_base: ClassVar[BaseOp] = BaseOp.CONCAT_HI_LO
+
+    def __init__(self, hi_bits: int, lo_bits: int):
+        super().__init__(hi_bits, lo_bits)
+
+
+def from_name(name: str):
+    cls = Operation.typed_ops.get(name)
+    if cls is not None:
+        return cls
+
+    base = name
+    while True:
+        head, sep, tail = base.rpartition("_")
+        if not sep or (not tail.isdigit() and tail != "to"):
+            return None
+        base = head
+        cls = Operation.typed_ops.get(base)
+        if cls is not None:
+            return cls
 
 
 def from_operation(op: Operation) -> Operation:
