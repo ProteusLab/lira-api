@@ -138,6 +138,76 @@ class TestSeqBuilder:
         result = seq.cond_env(write_mem, cond, [addr], [fallback])
         assert len(result) == 0
 
+    def test_extract_uses_primitives(self):
+        seq = SeqBuilder()
+        val = seq.const(0xABCD, 32)
+        lsb = seq.const(4, 32)
+        out = seq.extract(val, lsb, 8)
+        assert out.width == 8
+        op_stmts = [s for s in seq.stmts if s.kind == "op"]
+        assert [s.specifier for s in op_stmts] == ["lsr_32", "extract_low_32_to_8"]
+
+    def test_extract_width_mismatch(self):
+        seq = SeqBuilder()
+        val = seq.const(0xABCD, 32)
+        lsb = seq.const(4, 16)
+        with pytest.raises(TypeError):
+            seq.extract(val, lsb, 8)
+
+    def test_orr_shifted_uses_primitives(self):
+        seq = SeqBuilder()
+        base = seq.const(0x80, 32)
+        val = seq.const(0xF, 16)
+        lsb = seq.const(4, 32)
+        out = seq.orr_shifted(base, val, lsb)
+        assert out.width == 32
+        op_stmts = [s for s in seq.stmts if s.kind == "op"]
+        assert [s.specifier for s in op_stmts] == [
+            "extend_zero_16_to_32",
+            "lsl_32",
+            "orr_32",
+        ]
+
+    def test_insert_uses_primitives(self):
+        seq = SeqBuilder()
+        base = seq.const(0b10100101, 32)
+        val = seq.const(0b1100, 8)
+        lsb = seq.const(0, 32)
+        out = seq.insert(base, val, lsb)
+        assert out.width == 32
+        op_stmts = [s for s in seq.stmts if s.kind == "op"]
+        assert [s.specifier for s in op_stmts] == [
+            "extend_zero_8_to_32",
+            "lsl_32",
+            "not_32",
+            "and_32",
+            "lsl_32",
+            "orr_32",
+        ]
+        assert all(s.kind in ("op", "const") for s in seq.stmts)
+
+    def test_insert_value_too_wide(self):
+        seq = SeqBuilder()
+        base = seq.const(0, 8)
+        val = seq.const(0, 16)
+        lsb = seq.const(0, 8)
+        with pytest.raises(ValueError):
+            seq.insert(base, val, lsb)
+
+    def test_concat_hi_lo_uses_primitives(self):
+        seq = SeqBuilder()
+        hi = seq.const(0xAB, 16)
+        lo = seq.const(0xCD, 8)
+        out = seq.concat_hi_lo(hi, lo)
+        assert out.width == 24
+        op_stmts = [s for s in seq.stmts if s.kind == "op"]
+        assert [s.specifier for s in op_stmts] == [
+            "extend_zero_8_to_24",
+            "extend_zero_16_to_24",
+            "lsl_24",
+            "orr_24",
+        ]
+
 
 class TestSnippetBuilder:
     def test_build_snippet(self):
