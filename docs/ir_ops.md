@@ -34,10 +34,10 @@ The `name` field follows the specific pattern.
 |-----------|-------------|
 | `not`     | bitwise NOT |
 | `neg`     | two's complement negation |
-| `popcnt`  | population count (number of set bits) |
+| `cnt`     | population count |
 | `ctz`     | count trailing zeros |
 | `clz`     | count leading zeros |
-| `reverse` | reverse bit order |
+| `rev`     | reverse bit order |
 
 ## Binary
 
@@ -75,8 +75,10 @@ The `name` field follows the specific pattern.
 | `ule` | unsigned less or equal |
 | `ugt` | unsigned greater than |
 | `uge` | unsigned greater or equal |
-| `add_overflow` | signed addition overflow |
-| `sub_overflow` | signed subtraction overflow |
+| `add_s_overflow` | signed addition overflow |
+| `add_u_overflow` | unsigned addition overflow |
+| `sub_s_overflow` | signed subtraction overflow |
+| `sub_u_overflow` | unsigned subtraction overflow |
 
 ## Ternary
 
@@ -105,9 +107,11 @@ The `name` field follows the specific pattern.
 | `extend_sign`  | sign-extend (`out` > `in`) |
 | `extend_zero`  | zero-extend (`out` > `in`) |
 
-## Derivatives
+## Constrained widths
 
-Some compound operations are derived from the standard set and need semantic definitions in the LIRA architecture:
-
-- `extract(v, start, width)` = `extract_low(lsr(v, start), width)`
-- `concat(low, high)` = `orr(extend_zero(low, high_bits + low_bits), lsl(extend_zero(high, high_bits + low_bits), low_bits))`
+| Operation | Signature | Name | Constraint |
+|-----------|-----------|------|------------|
+| `extract` | `BV<m> BV<m> -> BV<n>` | `<base>_<in>_to_<out>` | `n <= m` |
+| `insert` | `BV<n> BV<m> BV<n> -> BV<n>` | `<base>_<n>_<m>` | `m <= n` |
+| `orr_shifted` | `BV<n> BV<m> BV<n> -> BV<n>` | `<base>_<n>_<m>` | `m <= n` |
+| `concat_hi_lo` | `BV<m> BV<l> -> BV<n>` | `<base>_<n>_<m>_<l>` | `n = m + l` |
