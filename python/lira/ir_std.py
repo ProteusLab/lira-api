@@ -9,13 +9,29 @@ from typing import ClassVar
 class StmtKind(str, Enum):
     INPUT = "input"
     OUTPUT = "output"
-    READ = "read"
-    WRITE = "write"
-    OP = "op"
-    ENV = "env"
-    COND_ENV = "cond_env"
     CONST = "const"
     DYN_CONST = "dyn_const"
+    SNIPPET = "snippet"
+    COND_PC = "cond.pc"
+    COND_SYS_REG_READ = "cond.sys_reg.read"
+    COND_SYS_REG_WRITE = "cond.sys_reg.write"
+    OP = "op"
+    FOP = "fop"
+    ENV = "env"
+    COND_ENV = "cond.env"
+    READ = "read"
+    COND_READ = "cond.read"
+    WRITE = "write"
+    COND_WRITE = "cond.write"
+    REPLICATE = "replicate"
+    INDEX = "index"
+    EXTRACT_FIRST = "extract_first"
+    EXTEND_ZERO = "extend_zero"
+    EXTEND_ONES = "extend_ones"
+    GATHER = "gather"
+    CVI = "cvi"
+    SCAN = "scan"
+    FOLD = "fold"
 
 
 @dataclass
@@ -63,7 +79,7 @@ class CondEnv:
 
 @dataclass
 class StmtIndex:
-    pass
+    kind: ClassVar[StmtKind] = StmtKind.INDEX
 
 @dataclass
 class StmtConst:
@@ -77,17 +93,20 @@ class StmtDynConst:
 
 @dataclass
 class StmtGather:
+    kind: ClassVar[StmtKind] = StmtKind.GATHER
     value: str
     index: str
     default: str
 
 @dataclass
 class StmtFold:
+    kind: ClassVar[StmtKind] = StmtKind.FOLD
     op: Operation
     args: list[str]
 
 @dataclass
 class StmtScan:
+    kind: ClassVar[StmtKind] = StmtKind.SCAN
     op: Operation
     args: list[str]
 
