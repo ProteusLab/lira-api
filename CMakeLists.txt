@@ -40,3 +40,5 @@ if(LIRA_RUST)
       LIRA_RUST_DIR="${LIRA_RUST_DIR}")
   endif()
 endif()
+
+add_subdirectory(ref_interp)
