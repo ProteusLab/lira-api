@@ -482,7 +482,7 @@ def semantic_scan_fold(kind: str, ctx: StmtExecCtx) -> list[Value]:
 
     # First `width` inputs (at least one) are scalars
     width = 0
-    while shape(ctx.stmt_inputs[width]) != 1:
+    while shape(ctx.stmt_inputs[width]) == 1:
         width += 1
     # All other inputs (at least one) have same non-scalar shape
     vec_shape = shape(ctx.stmt_inputs[width])
