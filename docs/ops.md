@@ -145,5 +145,5 @@ Others: complex: are standard, but have to be defined (have `semantic_func`):
   - Note: standard extraction of several bits from a bigger bit vector from a given offset
 - `orr_shifted(base, val, lsb) = orr(base, lsl(extend_zero(val), lsb))`
   - Note: this is simplified `insert` created for encoding - it behaves the same way if `base` has 0 bits in the place of modification
-- `insert<_, M>(base, val, lsb) = orr(and(base, (2**M - 1) * 2**lsb), lsl(extend_zero(val), lsb))`
+- `insert<_, M>(base, val, lsb) = orr(and(base, ~((2**M - 1) * 2**lsb)), lsl(extend_zero(val), lsb))`
   - Note: standard inserting of several bits into a bigger bit vector at a given offset
