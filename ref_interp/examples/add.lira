@@ -1,0 +1,4 @@
+1 8 a = input 0;
+1 8 b = input 1;
+1 8 s = op add a b;
+1 8 _ = output 0 s;

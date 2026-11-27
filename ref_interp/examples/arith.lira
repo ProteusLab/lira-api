@@ -1,0 +1,19 @@
+1 32 a = const 5;
+1 32 b = const 7;
+1 32 sum = op add a b;
+1 32 diff = op sub b a;
+1 32 mask = op and a b;
+1 1 lt = op slt a b;
+
+1 8 c = const 200;
+1 8 d = const 100;
+1 8 wrapped = op add_8 c d;
+
+1 32 chosen = op select lt a b;
+
+1 32 zero = const 0;
+1 32 default = const 99;
+1 32 div = op div_s a zero default;
+
+1 32 _ = output 0 sum;
+1 32 _ = output 1 div;

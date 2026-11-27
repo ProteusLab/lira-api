@@ -1,0 +1,5 @@
+4 8 indices = index _;
+1 32 _t2 = const 20;
+4 32 result = replicate _ _t2;
+
+4 32 _ = output 0 result;
