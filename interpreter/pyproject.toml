@@ -9,5 +9,8 @@ description = "Extensible reference interpreter for LIRA"
 requires-python = ">=3.10"
 dependencies = ["lira-ir>=0.1.0"]
 
+[project.scripts]
+lira-interp = "lira_interp.tools.cli:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]

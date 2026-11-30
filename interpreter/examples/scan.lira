@@ -1,0 +1,11 @@
+# printf '%s\n' '-7' '[1, 2, -3]' | PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/scan.lira
+# > -7
+# > [1, 2, -3]
+# output[0] = [249]
+# output[1] = [1, 2, 253]
+
+8 scalar = debug.scan dec
+= debug.print dec scalar
+3 8 vector = debug.scan dec
+3 = debug.print dec vector
+= output _ scalar vector
