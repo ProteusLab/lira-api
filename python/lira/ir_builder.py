@@ -133,11 +133,11 @@ class SeqBuilder:
 
     def add_overflow(self, a: Value, b: Value) -> Value:
         self.check_width_match(a, b)
-        return self._emit_op(AddOverflow(a.width), [a.name, b.name], 1)
+        return self._emit_op(AddSOverflow(a.width), [a.name, b.name], 1)
 
     def sub_overflow(self, a: Value, b: Value) -> Value:
         self.check_width_match(a, b)
-        return self._emit_op(SubOverflow(a.width), [a.name, b.name], 1)
+        return self._emit_op(SubSOverflow(a.width), [a.name, b.name], 1)
 
     def not_(self, a: Value) -> Value:
         return self._emit_op(Not(a.width), [a.name], a.width)
@@ -202,6 +202,42 @@ class SeqBuilder:
         )
 
     # ------------------------------------------------------------------
+    # Complex operations expressed via primitives
+    # ------------------------------------------------------------------
+    def extract(self, val: Value, lsb: Value, out_width: int) -> Value:
+        self.check_width_match(val, lsb)
+        return self.extract_low(self.lsr(val, lsb), out_width)
+
+    def orr_shifted(self, base: Value, val: Value, lsb: Value) -> Value:
+        self.check_width_match(base, lsb)
+        if val.width > base.width:
+            raise ValueError(
+                f"orr_shifted: value width {val.width} > base width {base.width}"
+            )
+        if val.width < base.width:
+            val = self.extend_zero(val, base.width)
+        return self.orr(base, self.lsl(val, lsb))
+
+    def insert(self, base: Value, val: Value, lsb: Value) -> Value:
+        self.check_width_match(base, lsb)
+        if val.width > base.width:
+            raise ValueError(
+                f"insert: value width {val.width} > base width {base.width}"
+            )
+        field_width = val.width
+        if field_width < base.width:
+            val = self.extend_zero(val, base.width)
+        field = self.const((1 << field_width) - 1, base.width)
+        mask = self.not_(self.lsl(field, lsb))
+        return self.orr(self.and_(base, mask), self.lsl(val, lsb))
+
+    def concat_hi_lo(self, hi: Value, lo: Value) -> Value:
+        width = hi.width + lo.width
+        low = self.extend_zero(lo, width)
+        high = self.lsl(self.extend_zero(hi, width), self.const(lo.width, width))
+        return self.orr(low, high)
+
+    # ------------------------------------------------------------------
     # NOTE: Building python/lira/ir_std.py objects
     # ------------------------------------------------------------------
     def read(
@@ -252,12 +288,12 @@ class SeqBuilder:
         on_false: List[Value],
     ) -> List[Value]:
         outputs = [self._new_temp(w) for w in env_func.outputs]
-        all_inputs = [cond.name] + [v.name for v in inputs] + [v.name for v in on_false]
+        all_inputs = [cond.name] + [v.name for v in on_false] + [v.name for v in inputs]
         stmt = Statement(
             Shape(1),
             [o.name for o in outputs],
             env_func.outputs,
-            "cond_env",
+            "cond.env",
             env_func.name,
             all_inputs,
         )
@@ -422,11 +458,11 @@ class SnippetBuilder:
         return self.seq.rol(a, b)
 
     def add_overflow(self, a: Value, b: Value) -> Value:
-        self._cache_op(AddOverflow, a.width)
+        self._cache_op(AddSOverflow, a.width)
         return self.seq.add_overflow(a, b)
 
     def sub_overflow(self, a: Value, b: Value) -> Value:
-        self._cache_op(SubOverflow, a.width)
+        self._cache_op(SubSOverflow, a.width)
         return self.seq.sub_overflow(a, b)
 
     def not_(self, a: Value) -> Value:
@@ -476,6 +512,35 @@ class SnippetBuilder:
     def select(self, cond: Value, true_val: Value, false_val: Value) -> Value:
         self._cache_op(Select, true_val.width)
         return self.seq.select(cond, true_val, false_val)
+
+    def extract(self, val: Value, lsb: Value, out_width: int) -> Value:
+        self._cache_op(Lsr, val.width)
+        self._cache_op(ExtractLow, val.width, out_width)
+        return self.seq.extract(val, lsb, out_width)
+
+    def orr_shifted(self, base: Value, val: Value, lsb: Value) -> Value:
+        if val.width < base.width:
+            self._cache_op(ExtendZero, val.width, base.width)
+        self._cache_op(Lsl, base.width)
+        self._cache_op(Orr, base.width)
+        return self.seq.orr_shifted(base, val, lsb)
+
+    def insert(self, base: Value, val: Value, lsb: Value) -> Value:
+        if val.width < base.width:
+            self._cache_op(ExtendZero, val.width, base.width)
+        self._cache_op(Lsl, base.width)
+        self._cache_op(Not, base.width)
+        self._cache_op(And, base.width)
+        self._cache_op(Orr, base.width)
+        return self.seq.insert(base, val, lsb)
+
+    def concat_hi_lo(self, hi: Value, lo: Value) -> Value:
+        width = hi.width + lo.width
+        self._cache_op(ExtendZero, lo.width, width)
+        self._cache_op(ExtendZero, hi.width, width)
+        self._cache_op(Lsl, width)
+        self._cache_op(Orr, width)
+        return self.seq.concat_hi_lo(hi, lo)
 
     # ------------------------------------------------------------------
     # NOTE: Building python/lira/ir_std.py objects
