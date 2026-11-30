@@ -11,6 +11,7 @@ from lira_interp.stmt import Statement, register
 from lira_interp.utils.value import BV, Value
 
 import lira_interp.statements.op
+import lira_interp.tools.formatter
 from lira_interp.statements.env import EnvironmentFunction
 
 
@@ -99,7 +100,7 @@ class InterpreterIntegration(unittest.TestCase):
         state = State()
         outputs = execute(ctx, state, seq, arguments)
         self.assertEqual(outputs[0], value(8, 0x55, 0xFF))
-        for forbidden in [stmt("env", "effect")]:
+        for forbidden in [stmt("env", "effect"), stmt("format", "dec", ["a0"])]:
             ctx.ops["custom"].inputs = [8]
             ctx.snippets["body"] = ir.StatementSeq([
                 stmt("input", "0", outputs=[("a0", 8)]), forbidden,
@@ -126,6 +127,17 @@ class InterpreterIntegration(unittest.TestCase):
         outputs = execute(ctx, state, seq, arguments)
         self.assertEqual(outputs[0], value(8, 2, 20, 4))
         self.assertEqual(state.calls, [1, 3])
+
+    def test_formatting(self):
+        arguments = [value(8, -7)]
+        state = State()
+        state.output_string = "number="
+        seq = ir.StatementSeq([
+            stmt("input", "0", outputs=[("n", 8)]),
+            stmt("format", "dec", ["n"]),
+        ])
+        execute(Context({}), state, seq, arguments)
+        self.assertEqual(state.output_string, "number=-7")
 
     def test_unknown_statement_rejected(self):
         with self.assertRaises(ValueError):
