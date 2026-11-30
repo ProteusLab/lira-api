@@ -7,4 +7,5 @@ from .arch import (
     SystemRegister, SystemRegisterField, TableInt, TableStr,
 )
 from .arch_ser_yaml import write_arch, read_arch, copy_arch
+from .arch_attrs import PC, ZERO
 from .ir_ops import BaseOp
