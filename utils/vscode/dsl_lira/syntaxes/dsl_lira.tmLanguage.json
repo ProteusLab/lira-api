@@ -1,29 +1,67 @@
 {
-    "scopeName" : "source.dsl_lira",
-    "fileTypes" : ["dsl_lira"],
-    "name"      : "dsl_lira",
-    "patterns"  : [ {"include": "#comment"}, {"include": "#line"} ],
+    "scopeName": "source.dsl_lira",
+    "fileTypes": [
+        "dsl_lira"
+    ],
+    "name": "dsl_lira",
+    "patterns": [
+        {
+            "include": "#comment"
+        },
+        {
+            "include": "#line"
+        }
+    ],
     "repository": {
-        "comment": {"name": "comment.line.number-sign.dsl_lira", "match": "^\\s*#.*$"},
-        "line"   : {
-            "begin"        : "^(\\d+)([A-Za-z]*)\\s+",
-            "beginCaptures": { "1": {"name": "entity.name.type"}, "2": {"name": "keyword.other"} },
-            "end"          : ";?$",
-            "patterns"     : [
+        "comment": {
+            "name": "comment.line.number-sign.dsl_lira",
+            "match": "^\\s*#.*$"
+        },
+        "line": {
+            "begin": "^\\s*(?=\\S)(?:(\\d+)(\\S*)\\s+(?=(?:(?!=(?:\\s|$))\\S+\\s+(?!=(?:\\s|$))\\S+\\s+)*=(?=\\s|$)))?",
+            "beginCaptures": {
+                "1": {
+                    "name": "entity.name.type"
+                },
+                "2": {
+                    "name": "keyword.other"
+                }
+            },
+            "end": "$",
+            "patterns": [
                 {
-                    "name"    : "meta.outputs",
-                    "begin"   : "(?=\\d)",
-                    "end"     : "(?=\\s*=)",
+                    "name": "meta.outputs",
+                    "begin": "(?=(?!=(?:\\s|$))\\S+\\s+(?!=(?:\\s|$))\\S+\\s+(?:(?!=(?:\\s|$))\\S+\\s+(?!=(?:\\s|$))\\S+\\s+)*=(?=\\s|$))",
+                    "end": "(?<!\\S)(?==(?=\\s|$))",
                     "patterns": [
-                        {"match": "\\d+", "name": "constant.numeric"},
-                        {"match": "\\w+", "name": "variable.other"  }
+                        {
+                            "match": "(\\d+)\\s+(\\S+)",
+                            "captures": {
+                                "1": {
+                                    "name": "constant.numeric"
+                                },
+                                "2": {
+                                    "name": "variable.other"
+                                }
+                            }
+                        }
                     ]
                 },
                 {
-                    "match"   : "=\\s+(\\S+)\\s+([^\\s;]+)",
-                    "captures": { "1": {"name": "keyword.other"}, "2": {"name": "entity.name.type"} }
+                    "match": "(?<!\\S)=\\s+(\\S+)\\s+(\\S+)",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.other"
+                        },
+                        "2": {
+                            "name": "entity.name.type"
+                        }
+                    }
                 },
-                {"match": "\\w+", "name": "variable.other"}
+                {
+                    "match": "\\S+",
+                    "name": "variable.other"
+                }
             ]
         }
     }
