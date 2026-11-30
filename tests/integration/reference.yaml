@@ -372,7 +372,7 @@ snippets:
       32 _t4 = op lsr_32 _t1 _t3
       5 _t5 = op extract_low_32_to_5 _t4
       32 _t6 = op extend_zero_5_to_32 _t5
-      = output 0 _t6
+      = output _ _t6
   - name: decode_1
     attributes: []
     seq: |
@@ -381,7 +381,7 @@ snippets:
       32 _t4 = op lsr_32 _t1 _t3
       5 _t5 = op extract_low_32_to_5 _t4
       32 _t6 = op extend_zero_5_to_32 _t5
-      = output 0 _t6
+      = output _ _t6
   - name: decode_2
     attributes: []
     seq: |
@@ -390,7 +390,7 @@ snippets:
       32 _t4 = op lsr_32 _t1 _t3
       5 _t5 = op extract_low_32_to_5 _t4
       32 _t6 = op extend_zero_5_to_32 _t5
-      = output 0 _t6
+      = output _ _t6
   - name: encode_0
     attributes: []
     seq: |
@@ -422,7 +422,7 @@ snippets:
       32 _t26 = const 31
       32 _t27 = op lsl_32 _t25 _t26
       32 _t28 = op orr_32 _t23 _t27
-      = output 0 _t28
+      = output _ _t28
   - name: constraint_0
     attributes: []
     seq: |
@@ -431,7 +431,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 51
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: decode_3
     attributes: []
     seq: |
@@ -469,7 +469,7 @@ snippets:
       32 _t43 = op orr_32 _t32 _t41
       13 _t45 = op extract_low_32_to_13 _t43
       32 _t46 = op extend_sign_13_to_32 _t45
-      = output 0 _t46
+      = output _ _t46
   - name: encode_1
     attributes: []
     seq: |
@@ -493,7 +493,7 @@ snippets:
       32 _t18 = const 24
       32 _t19 = op lsl_32 _t3 _t18
       32 _t20 = op orr_32 _t17 _t19
-      = output 0 _t20
+      = output _ _t20
   - name: constraint_1
     attributes: []
     seq: |
@@ -502,7 +502,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 99
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: decode_4
     attributes: []
     seq: |
@@ -511,7 +511,7 @@ snippets:
       32 _t4 = op lsr_32 _t1 _t3
       12 _t5 = op extract_low_32_to_12 _t4
       32 _t6 = op extend_sign_12_to_32 _t5
-      = output 0 _t6
+      = output _ _t6
   - name: encode_2
     attributes: []
     seq: |
@@ -538,7 +538,7 @@ snippets:
       32 _t21 = const 31
       32 _t22 = op lsl_32 _t1 _t21
       32 _t23 = op orr_32 _t20 _t22
-      = output 0 _t23
+      = output _ _t23
   - name: constraint_2
     attributes: []
     seq: |
@@ -547,7 +547,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 103
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: decode_5
     attributes: []
     seq: |
@@ -567,7 +567,7 @@ snippets:
       32 _t18 = op orr_32 _t10 _t17
       12 _t20 = op extract_low_32_to_12 _t18
       32 _t21 = op extend_sign_12_to_32 _t20
-      = output 0 _t21
+      = output _ _t21
   - name: encode_3
     attributes: []
     seq: |
@@ -591,7 +591,7 @@ snippets:
       32 _t18 = const 24
       32 _t19 = op lsl_32 _t3 _t18
       32 _t20 = op orr_32 _t17 _t19
-      = output 0 _t20
+      = output _ _t20
   - name: constraint_3
     attributes: []
     seq: |
@@ -600,7 +600,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 4131
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: encode_4
     attributes: []
     seq: |
@@ -627,7 +627,7 @@ snippets:
       32 _t21 = const 31
       32 _t22 = op lsl_32 _t1 _t21
       32 _t23 = op orr_32 _t20 _t22
-      = output 0 _t23
+      = output _ _t23
   - name: constraint_4
     attributes: []
     seq: |
@@ -636,7 +636,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 4099
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: encode_5
     attributes: []
     seq: |
@@ -663,7 +663,7 @@ snippets:
       32 _t21 = const 31
       32 _t22 = op lsl_32 _t1 _t21
       32 _t23 = op orr_32 _t20 _t22
-      = output 0 _t23
+      = output _ _t23
   - name: constraint_5
     attributes: []
     seq: |
@@ -672,7 +672,7 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 20483
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: constraint_6
     attributes: []
     seq: |
@@ -681,14 +681,14 @@ snippets:
       32 _t3 = op and_32 _t1 _t2
       32 _t4 = const 115
       1 _t5 = op eq_32 _t3 _t4
-      = output 0 _t5
+      = output _ _t5
   - name: syntax_cond_true
     attributes:
       - name: kind
         value: syntax
     seq: |
       1 _t1 = const 1
-      = output 0 _t1
+      = output _ _t1
   - name: syntax_rd_rs1_rs2
     attributes:
       - name: kind
