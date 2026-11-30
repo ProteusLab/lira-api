@@ -699,13 +699,13 @@ snippets:
       32 _rd = input 2
       = dyn_string mnemonic
       = whitespace _
-      = table reg_names _rd
+      = table_str reg_names _rd
       = string ,
       = whitespace _
-      = table reg_names _rs1
+      = table_str reg_names _rs1
       = string ,
       = whitespace _
-      = table reg_names _rs2
+      = table_str reg_names _rs2
   - name: syntax_rs1_rs2_imm
     attributes:
       - name: kind
@@ -716,10 +716,10 @@ snippets:
       32 _rs2 = input 2
       = dyn_string mnemonic
       = whitespace _
-      = table reg_names _rs1
+      = table_str reg_names _rs1
       = string ,
       = whitespace _
-      = table reg_names _rs2
+      = table_str reg_names _rs2
       = string ,
       = whitespace _
       = format dec _imm
@@ -733,12 +733,12 @@ snippets:
       32 _reg = input 2
       = dyn_string mnemonic
       = whitespace _
-      = table reg_names _reg
+      = table_str reg_names _reg
       = string ,
       = whitespace _
       = format dec _imm
       = string (
-      = table reg_names _rs1
+      = table_str reg_names _rs1
       = string )
   - name: syntax_no_operands
     attributes:
