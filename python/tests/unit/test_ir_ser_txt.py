@@ -18,8 +18,9 @@ class TestIrSerTxt:
         seq.output(r, 0)
         stmts = seq.build()
         text = serialize_statement_seq(stmts)
-        seq2 = deserialize_statement_seq(text)
+        seq2 = deserialize_statement_seq("# heading\n  # indented\n\n" + text)
         assert seq2 == stmts
+        assert serialize_statement_seq(seq2) == text
 
     def test_shape_with_mult(self):
         seq = SeqBuilder()
