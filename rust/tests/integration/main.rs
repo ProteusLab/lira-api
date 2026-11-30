@@ -45,3 +45,27 @@ fn test_roundtrip_from_reference() {
     assert_eq!(ref_arch.instructions, arch2.instructions);
     assert_eq!(ref_arch, arch2);
 }
+
+#[test]
+fn test_standard_attributes() {
+    assert_eq!(
+        pc(),
+        Attribute {
+            name: "pc".into(),
+            value: String::new(),
+        }
+    );
+    assert_eq!(
+        zero(),
+        Attribute {
+            name: "zero".into(),
+            value: String::new(),
+        }
+    );
+
+    let reg = Register {
+        name: "pc".into(),
+        attributes: vec![pc()],
+    };
+    assert!(reg.attributes.contains(&pc()));
+}
