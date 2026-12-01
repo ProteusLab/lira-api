@@ -1,0 +1,7 @@
+# PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/add.lira --inputs 8:3 8:4
+# output[0] = [7]
+
+8 a = input 0
+8 b = input 1
+8 sum = op.g add a b
+= output _ sum

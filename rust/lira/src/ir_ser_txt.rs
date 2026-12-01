@@ -1,7 +1,3 @@
-use std::sync::LazyLock;
-
-use regex::Regex;
-
 use crate::*;
 
 impl std::fmt::Display for Shape {
@@ -15,23 +11,24 @@ impl std::fmt::Display for Shape {
 
 impl Shape {
     pub fn parse(s: &str) -> anyhow::Result<Self> {
-        static RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d+)(.*)$").unwrap());
-        let err = || anyhow::anyhow!("failed to parse {s}");
-        let caps = RE.captures(s).ok_or_else(err)?;
+        let prefix = s.bytes().take_while(u8::is_ascii_digit).count();
+        anyhow::ensure!(prefix > 0, "invalid shape: {s:?}");
         Ok(Self {
-            lanes_base: caps[1].parse()?,
-            lanes_mult: (!caps[2].is_empty()).then(|| caps[2].to_string()),
+            lanes_base: s[..prefix].parse()?,
+            lanes_mult: (!s[prefix..].is_empty()).then(|| s[prefix..].to_string()),
         })
     }
 }
 
 impl std::fmt::Display for Statement {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.shape)?;
-        for (typ, name) in self.outputs_types.iter().zip(&self.outputs) {
-            write!(f, " {} {}", typ, name)?;
+        if self.shape != Shape::new_scalar() {
+            write!(f, "{} ", self.shape)?;
         }
-        write!(f, " = {} {}", self.kind, self.specifier)?;
+        for (typ, name) in self.outputs_types.iter().zip(&self.outputs) {
+            write!(f, "{} {} ", typ, name)?;
+        }
+        write!(f, "= {} {}", self.kind, self.specifier)?;
         for input in &self.inputs {
             write!(f, " {}", input)?;
         }
@@ -41,21 +38,34 @@ impl std::fmt::Display for Statement {
 
 impl Statement {
     pub fn parse(s: &str) -> anyhow::Result<Self> {
-        static RE: LazyLock<Regex> =
-            LazyLock::new(|| Regex::new(r"^(\S+)\s+(.*?)\s*=\s*(\S+)\s+(\S+)\s*(.*)$").unwrap());
-        let err = || anyhow::anyhow!("failed to parse {s}");
-        let caps = RE.captures(s).ok_or_else(err)?;
+        let tokens: Vec<_> = s.split_whitespace().collect();
+        let equal = tokens
+            .iter()
+            .position(|&token| token == "=")
+            .ok_or_else(|| anyhow::anyhow!("expected standalone '='"))?;
+        let (mut left, right) = (&tokens[..equal], &tokens[equal + 1..]);
+        let shape = if left.len() % 2 == 1 {
+            let shape = Shape::parse(left[0])?;
+            left = &left[1..];
+            shape
+        } else {
+            Shape::new_scalar()
+        };
+        anyhow::ensure!(
+            right.len() >= 2,
+            "expected statement kind and specifier after '='"
+        );
+        let kind = right[0].to_string();
+        let specifier = right[1].to_string();
+        let inputs = right[2..].iter().map(|s| s.to_string()).collect();
 
-        let shape = Shape::parse(&caps[1])?;
-        let kind = caps[3].to_string();
-        let specifier = caps[4].to_string();
-        let inputs = caps[5].split_whitespace().map(|s| s.to_string()).collect();
-
-        let output_tokens: Vec<_> = caps[2].split_whitespace().collect();
-        anyhow::ensure!(output_tokens.len() % 2 == 0);
         let mut outputs_types = Vec::new();
         let mut outputs = Vec::new();
-        for chunk in output_tokens.chunks_exact(2) {
+        for chunk in left.chunks_exact(2) {
+            anyhow::ensure!(
+                chunk[0].bytes().all(|b| b.is_ascii_digit()),
+                "expected decimal bit widths"
+            );
             outputs_types.push(chunk[0].parse()?);
             outputs.push(chunk[1].to_string());
         }
@@ -74,7 +84,7 @@ impl Statement {
 impl std::fmt::Display for StatementSeq {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for stmt in self.iter() {
-            writeln!(f, "{};", stmt)?;
+            writeln!(f, "{}", stmt)?;
         }
         Ok(())
     }
@@ -83,7 +93,10 @@ impl std::fmt::Display for StatementSeq {
 impl StatementSeq {
     pub fn parse(s: &str) -> anyhow::Result<Self> {
         let mut seq = StatementSeq::default();
-        for raw in s.split(';').filter(|part| !part.trim().is_empty()) {
+        for raw in s
+            .lines()
+            .filter(|line| !line.trim().is_empty() && !line.trim_start().starts_with('#'))
+        {
             let stmt = Statement::parse(raw.trim())?;
             seq.try_push(stmt)?;
         }
@@ -107,11 +120,13 @@ fn deserialize_complex_statement() {
 #[test]
 fn stmt_seq() {
     let text = "\
-4 1 a 2 x 3 y 4 z = env load;
-2c 3 b = env store x y z;
-2c 3 e = env store x y z;
+4 1 a 2 x 3 y 4 z = env load
+2c 3 b = env store x y z
+2c 3 e = env store x y z
+= string #
+  # comment
 ";
     let ir = StatementSeq::parse(text).unwrap();
     let text2 = ir.to_string();
-    assert_eq!(text2, text);
+    assert_eq!(text2, text.replace("  # comment\n", ""));
 }

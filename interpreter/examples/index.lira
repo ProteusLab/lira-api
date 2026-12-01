@@ -1,0 +1,10 @@
+# printf '%s\n' '3' | PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/index.lira
+# > [0, 3, 6, 9, 12, 15, 18, 21]
+# output[0] = [0, 3, 6, 9, 12, 15, 18, 21]
+
+8 step = debug.scan dec
+8 8 steps = broadcast _ step
+8 8 indices = index 1
+8 8 multiples = op.g mul steps indices
+8 = debug.print dec multiples
+= output _ multiples
