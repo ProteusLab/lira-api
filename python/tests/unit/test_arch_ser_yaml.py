@@ -79,12 +79,12 @@ def rv32i_arch_lite():
     rf = RegisterFile(
         "XRegs",
         [],
-        Shape(32, None),
-        [Register("x0", [Attribute("zero", "")])] +
-        [Register(f"x{i}") for i in range(1, 32)],
+        Shape(32),
+        [Register("x0", Shape(32), [Attribute("zero", "")])]
+        + [Register(f"x{i}", Shape(32)) for i in range(1, 32)],
     )
 
-    ab = ArchBuilder("rv32i_lite", [])
+    ab = ArchBuilder("rv32i_lite", Register("PC", Shape(32)))
     ab.add_register_file(rf)
 
     syscall = EnvironmentFunction("sysCall", [], [], [])
@@ -178,8 +178,8 @@ def rv32i_arch_lite():
 
 class TestArchSerYaml:
     def test_minimal_arch_with_builder(self, tmp_yaml):
-        rf = RegisterFile("X", [], Shape(32, None), [Register("x0"), Register("x1")])
-        ab = ArchBuilder("minimal", [])
+        rf = RegisterFile("X", [], Shape(32), [Register("x0", Shape(32)), Register("x1", Shape(32))])
+        ab = ArchBuilder("minimal", Register("PC", Shape(32)))
         ab.add_register_file(rf)
         sb = SnippetBuilder("s")
         a = sb.input(0, 32)
@@ -191,7 +191,7 @@ class TestArchSerYaml:
         assert arch == arch2
 
     def test_instruction_via_builder(self, tmp_yaml):
-        rf = RegisterFile("X", [], Shape(32, None), [Register("x0")])
+        rf = RegisterFile("X", [], Shape(32), [Register("x0", Shape(32))])
         enc = InstructionEncoding(32, 0, 0, [], "", "", "")
         sb = SnippetBuilder("semantic_test")
         rs1 = sb.input(0, 5)
@@ -201,7 +201,7 @@ class TestArchSerYaml:
         semantic = sb.build()
         ib = InstructionBuilder("test", [5, 5], ["rs1", "rs2"], enc, semantic=semantic)
         instr = ib.build()
-        ab = ArchBuilder("w_instr", [])
+        ab = ArchBuilder("w_instr", Register("PC", Shape(32)))
         ab.add_register_file(rf)
         ab.add_snippet(semantic)
         ab.add_instruction(instr)
@@ -218,7 +218,7 @@ class TestArchSerYaml:
         op = Add(32)
         op.semantic_base = None
         op.semantic_func = None
-        ab = ArchBuilder("null_test", [])
+        ab = ArchBuilder("null_test", Register("PC", Shape(32)))
         ab.add_operation(op)
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -227,10 +227,15 @@ class TestArchSerYaml:
 
     def test_register_attributes(self, tmp_yaml):
         rf = RegisterFile(
-            "R", [], Shape(32, None),
-            [Register("x0", [Attribute("zero", "")]), Register("x1", [])],
+            "R",
+            [],
+            Shape(32),
+            [
+                Register("x0", Shape(32), [Attribute("zero", "")]),
+                Register("x1", Shape(32), []),
+            ],
         )
-        ab = ArchBuilder("attrs", [])
+        ab = ArchBuilder("attrs", Register("PC", Shape(32)))
         ab.add_register_file(rf)
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -240,7 +245,7 @@ class TestArchSerYaml:
     def test_system_register(self, tmp_yaml):
         field = SystemRegisterField("f", [], 0, 7)
         sr = SystemRegister("csr", [], 32, [field])
-        ab = ArchBuilder("sysreg", [])
+        ab = ArchBuilder("sysreg", Register("PC", Shape(32)))
         ab.add_system_register(sr)
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -249,7 +254,7 @@ class TestArchSerYaml:
 
     def test_table_int(self, tmp_yaml):
         table = TableInt("t", [], [1, 2, 3])
-        ab = ArchBuilder("tbl", [])
+        ab = ArchBuilder("tbl", Register("PC", Shape(32)))
         ab.add_table_int(table)
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -258,7 +263,7 @@ class TestArchSerYaml:
 
     def test_table_str(self, tmp_yaml):
         table = TableStr("t", [], ["x0", "x1", "x2"])
-        ab = ArchBuilder("tbl_str", [])
+        ab = ArchBuilder("tbl_str", Register("PC", Shape(32)))
         ab.add_table_str(table)
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -266,7 +271,7 @@ class TestArchSerYaml:
         assert arch2.tables_str[0].values == ["x0", "x1", "x2"]
 
     def test_instruction_syntaxes(self, tmp_yaml):
-        rf = RegisterFile("X", [], Shape(32, None), [Register("x0")])
+        rf = RegisterFile("X", [], Shape(32), [Register("x0", Shape(32))])
         enc = InstructionEncoding(32, 0, 0, [], "", "", "")
         sb = SnippetBuilder("semantic_test")
         sb.input(0, 5)
@@ -275,7 +280,7 @@ class TestArchSerYaml:
         ib = InstructionBuilder("test", [5, 5], ["rs1", "rs2"], enc, semantic=semantic)
         ib.add_syntax("mnemonic", "cond", "syntax")
         instr = ib.build()
-        ab = ArchBuilder("w_syntax", [])
+        ab = ArchBuilder("w_syntax", Register("PC", Shape(32)))
         ab.add_register_file(rf)
         ab.add_snippet(semantic)
         ab.add_instruction(instr)
@@ -290,7 +295,7 @@ class TestArchSerYaml:
         sb = SnippetBuilder("s", [SnippetKind.SYNTAX.attribute])
         a = sb.input(0, 32)
         sb.output(a, 0)
-        ab = ArchBuilder("snip_attrs", [])
+        ab = ArchBuilder("snip_attrs", Register("PC", Shape(32)))
         ab.add_snippet(sb.build())
         arch = ab.build()
         arch_ser_yaml.write_arch(arch, tmp_yaml)
@@ -362,7 +367,7 @@ class TestArchSerYaml:
             semantic_func="add_func",
             semantic_table="add_table",
         )
-        ab = ArchBuilder("fields", [])
+        ab = ArchBuilder("fields", Register("PC", Shape(32)))
         ab.add_operation(op)
         arch_ser_yaml.write_arch(ab.build(), tmp_yaml)
         arch2 = arch_ser_yaml.read_arch(tmp_yaml)

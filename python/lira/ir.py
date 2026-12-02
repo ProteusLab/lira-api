@@ -4,7 +4,7 @@ from typing import Optional
 @dataclass
 class Shape:
     lanes_base: int
-    lanes_mult: Optional[str]
+    lanes_mult: Optional[str] = None
 
 @dataclass
 class Statement:

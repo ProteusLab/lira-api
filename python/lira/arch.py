@@ -67,13 +67,28 @@ class Operation(Component):
 
 @dataclass
 class Register(Component):
-    def __init__(self, name, attributes: Optional[list[Attribute]] = None):
+    width: Shape
+
+    def __init__(self, name, width, attributes: Optional[list[Attribute]] = None):
         super().__init__(name=name, attributes=attributes if attributes is not None else [])
+        self.width = width
 
 @dataclass
 class RegisterFile(Component):
     reg_size: Shape
     regs: list[Register]
+
+    def __post_init__(self) -> None:
+        if not self.regs:
+            raise ValueError(
+                f"register file '{self.name}' must contain at least one register"
+            )
+        for reg in self.regs:
+            if reg.width != self.reg_size:
+                raise ValueError(
+                    f"register file '{self.name}': register '{reg.name}' "
+                    "width does not match reg_size"
+                )
 
     def reg_names(self) -> list[str]:
         return [r.name for r in self.regs]
@@ -138,6 +153,7 @@ class Instruction(Component):
 @dataclass
 class Arch(Component):
     # Constant Architecture part
+    pc: Register
     register_files: list[RegisterFile]
     system_registers: list[SystemRegister]
     environment_functions: list[EnvironmentFunction]
