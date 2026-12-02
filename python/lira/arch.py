@@ -153,8 +153,8 @@ class Instruction(Component):
 @dataclass
 class Arch(Component):
     # Constant Architecture part
-    pc: Register
     register_files: list[RegisterFile]
+    pc: Register
     system_registers: list[SystemRegister]
     environment_functions: list[EnvironmentFunction]
 
