@@ -43,5 +43,8 @@ fn test_roundtrip_from_reference() {
     assert_eq!(ref_arch.operations, arch2.operations);
     assert_eq!(ref_arch.snippets, arch2.snippets);
     assert_eq!(ref_arch.instructions, arch2.instructions);
+    assert_eq!(ref_arch.pc, arch2.pc);
+    assert_eq!(ref_arch.pc.width, Shape::new(32, None));
+    assert_eq!(ref_arch.register_files[0].reg_size, Shape::new(32, None));
     assert_eq!(ref_arch, arch2);
 }
