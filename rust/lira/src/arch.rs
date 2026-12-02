@@ -134,8 +134,8 @@ pub struct Instruction {
 pub struct Arch {
     pub name: String,
     pub attributes: Vec<Attribute>,
-    pub pc: Register,
     pub register_files: Vec<RegisterFile>,
+    pub pc: Register,
     pub system_registers: Vec<SystemRegister>,
     pub environment_functions: Vec<EnvironmentFunction>,
     pub tables_int: Vec<TableInt>,
