@@ -9,7 +9,7 @@ class Value:
     def __init__(self, name: str, width: int = 32):
         self.name = name
         self.width = width
-        self.shape = Shape(1, None)
+        self.shape = Shape(1)
 
     def __str__(self) -> str:
         return self.name
@@ -205,7 +205,7 @@ class SeqBuilder:
     # NOTE: Building python/lira/ir_std.py objects
     # ------------------------------------------------------------------
     def read(
-        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1, None)
+        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1)
     ) -> Value:
         width = rf.reg_size.lanes_base
         out = self._new_temp(width)
@@ -214,27 +214,27 @@ class SeqBuilder:
         return out
 
     def write(
-        self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1, None)
+        self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
         stmt = Statement(shape, [], [], "write", rf.name, [rsi.name, value.name])
         self.stmts.append(stmt)
 
     def const(self, value: int, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1, None), [out.name], [width], "const", str(value), [])
+        stmt = Statement(Shape(1), [out.name], [width], "const", str(value), [])
         self.stmts.append(stmt)
         return out
 
     def dyn_const(self, name: str, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1, None), [out.name], [width], "dyn_const", name, [])
+        stmt = Statement(Shape(1), [out.name], [width], "dyn_const", name, [])
         self.stmts.append(stmt)
         return out
 
     def env(self, env_func: EnvironmentFunction, inputs: List[Value]) -> List[Value]:
         outputs = [self._new_temp(w) for w in env_func.outputs]
         stmt = Statement(
-            Shape(1, None),
+            Shape(1),
             [o.name for o in outputs],
             env_func.outputs,
             "env",
@@ -254,7 +254,7 @@ class SeqBuilder:
         outputs = [self._new_temp(w) for w in env_func.outputs]
         all_inputs = [cond.name] + [v.name for v in inputs] + [v.name for v in on_false]
         stmt = Statement(
-            Shape(1, None),
+            Shape(1),
             [o.name for o in outputs],
             env_func.outputs,
             "cond_env",
@@ -266,12 +266,12 @@ class SeqBuilder:
 
     def input(self, idx: int, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1, None), [out.name], [width], "input", str(idx), [])
+        stmt = Statement(Shape(1), [out.name], [width], "input", str(idx), [])
         self.stmts.append(stmt)
         return out
 
     def output(self, value: Value, idx: int):
-        stmt = Statement(Shape(1, None), [], [], "output", str(idx), [value.name])
+        stmt = Statement(Shape(1), [], [], "output", str(idx), [value.name])
         self.stmts.append(stmt)
 
     # ------------------------------------------------------------------
@@ -282,7 +282,7 @@ class SeqBuilder:
         op: Operation,
         inputs: List[str],
         outputs: List[str],
-        shape: Shape = Shape(1, None),
+        shape: Shape = Shape(1),
     ):
         out_types = op.outputs
         stmt = Statement(shape, outputs, out_types, "op", op.name, inputs)
@@ -481,12 +481,12 @@ class SnippetBuilder:
     # NOTE: Building python/lira/ir_std.py objects
     # ------------------------------------------------------------------
     def read(
-        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1, None)
+        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1)
     ) -> Value:
         return self.seq.read(rf, rsi, shape)
 
     def write(
-        self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1, None)
+        self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
         self.seq.write(rf, rsi, value, shape)
 
@@ -562,9 +562,15 @@ class InstructionBuilder:
 
 
 class ArchBuilder:
-    def __init__(self, name: str, attributes: Optional[List[Attribute]] = None):
+    def __init__(
+        self,
+        name: str,
+        pc: Register,
+        attributes: Optional[List[Attribute]] = None,
+    ):
         self.name = name
         self.attributes = attributes or []
+        self.pc = pc
         self.register_files: List[RegisterFile] = []
         self.system_registers: List[SystemRegister] = []
         self.environment_functions: List[EnvironmentFunction] = []
@@ -618,4 +624,5 @@ class ArchBuilder:
             operations=self.operations,
             snippets=self.snippets,
             instructions=self.instructions,
+            pc=self.pc,
         )

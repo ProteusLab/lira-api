@@ -21,8 +21,8 @@ from python.lira.ir_builder import ArchBuilder, SnippetBuilder, InstructionBuild
 from python.lira import arch_ser_yaml
 
 def build_test_arch() -> ArchBuilder:
-    registers = [Register(f"x{i}") for i in range(32)]
-    rf = RegisterFile("X", [], Shape(32, None), registers)
+    registers = [Register(f"x{i}", Shape(32)) for i in range(32)]
+    rf = RegisterFile("X", [], Shape(32), registers)
 
     ld32 = EnvironmentFunction(
         "ld32", [Attribute("kind", "mem.read")], [32], [32]
@@ -30,11 +30,12 @@ def build_test_arch() -> ArchBuilder:
     st32 = EnvironmentFunction(
         "st32", [Attribute("kind", "mem.write")], [32, 32], []
     )
-    pc_read = EnvironmentFunction(
-        "pc_read", [Attribute("kind", "pc.read")], [], [32]
+    pc = Register("PC", Shape(32), [Attribute("program_counter", "")])
+    getPC = EnvironmentFunction(
+        f"get{pc.name}", pc.attributes, [], [32]
     )
-    pc_write = EnvironmentFunction(
-        "pc_write", [Attribute("kind", "pc.write")], [32], []
+    setPC = EnvironmentFunction(
+        f"set{pc.name}", pc.attributes, [32], []
     )
     reg_names = TableStr("reg_names", [], [f"x{i}" for i in range(32)])
 
@@ -185,9 +186,9 @@ def build_test_arch() -> ArchBuilder:
     v1 = snip.read(rf, x1)
     v2 = snip.read(rf, x2)
     cond = snip.slt(v1, v2)
-    base = snip.env(pc_read, [])[0]
+    base = snip.env(getPC, [])[0]
     dest = snip.add(base, offset)
-    snip.cond_env(pc_write, cond, [dest], [])
+    snip.cond_env(setPC, cond, [dest], [])
     blt_semantic = snip.build()
     blt_instr = InstructionBuilder(
         "blt", [5, 5, 32], ["x1", "x2", "offset"], enc_blt, semantic=blt_semantic
@@ -196,13 +197,14 @@ def build_test_arch() -> ArchBuilder:
     arch_builder = (
         ArchBuilder(
             "test_arch",
+            pc,
             [Attribute("key1", "value1"), Attribute("key2", "value2")],
         )
         .add_register_file(rf)
         .add_env_func(ld32)
         .add_env_func(st32)
-        .add_env_func(pc_read)
-        .add_env_func(pc_write)
+        .add_env_func(getPC)
+        .add_env_func(setPC)
         .add_table_str(reg_names)
         .add_operation(op_extend_sign)
         .add_operation(op_extract_inner)

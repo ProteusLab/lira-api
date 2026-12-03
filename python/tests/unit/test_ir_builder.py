@@ -22,9 +22,9 @@ def rv32i_rf():
     return RegisterFile(
         "XRegs",
         [],
-        Shape(32, None),
-        [Register("x0", [Attribute("zero", "")])] +
-        [Register(f"x{i}") for i in range(1, 32)],
+        Shape(32),
+        [Register("x0", Shape(32), [Attribute("zero", "")])]
+        + [Register(f"x{i}", Shape(32)) for i in range(1, 32)],
     )
 
 
@@ -239,14 +239,14 @@ class TestInstructionBuilder:
 
 class TestArchBuilder:
     def test_build_arch(self, rv32i_rf):
-        ab = ArchBuilder("test", [Attribute("key", "value")])
+        ab = ArchBuilder("test", Register("PC", Shape(32)), [Attribute("key", "value")])
         ab.add_register_file(rv32i_rf)
         arch = ab.build()
         assert arch.name == "test"
         assert len(arch.register_files) == 1
 
     def test_add_env_operation_snippet(self):
-        ab = ArchBuilder("test", [])
+        ab = ArchBuilder("test", Register("PC", Shape(32)))
         env = EnvironmentFunction("ld", [Attribute("kind", "mem")], [32], [32])
         op = Add(32)
         sb = SnippetBuilder("s1")

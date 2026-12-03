@@ -34,7 +34,7 @@ class TestIrSerTxt:
         assert seq2.stmts[0].shape.lanes_mult == "c"
 
     def test_read_write(self):
-        rf = RegisterFile("XRegs", [], Shape(32, None), [Register("x0")])
+        rf = RegisterFile("XRegs", [], Shape(32), [Register("x0", Shape(32))])
         seq = SeqBuilder()
         reg = seq.input(0, 5)
         v = seq.read(rf, reg)

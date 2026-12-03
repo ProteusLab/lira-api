@@ -11,32 +11,57 @@ register_files:
         attributes:
           - name: zero
             value: ''
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x1
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x2
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x3
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x4
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x5
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x6
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x7
         attributes: []
+        width:
+          lanes_base: 32
+          lanes_mult:
       - name: x8
         attributes: []
-  - name: SpecialRegs
-    attributes: []
-    reg_size:
-      lanes_base: 32
-      lanes_mult:
-    regs:
-      - name: pc
-        attributes:
-          - name: pc
-            value: ''
+        width:
+          lanes_base: 32
+          lanes_mult:
+pc:
+  name: PC
+  attributes:
+    - name: program_counter
+      value: ''
+  width:
+    lanes_base: 32
+    lanes_mult:
 system_registers: []
 environment_functions:
   - name: sysCall
@@ -56,12 +81,16 @@ environment_functions:
     outputs:
       - 16
   - name: getPC
-    attributes: []
+    attributes:
+      - name: program_counter
+        value: ''
     inputs: []
     outputs:
       - 32
   - name: setPC
-    attributes: []
+    attributes:
+      - name: program_counter
+        value: ''
     inputs:
       - 32
     outputs: []

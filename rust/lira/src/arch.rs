@@ -30,6 +30,7 @@ pub struct Operation {
 pub struct Register {
     pub name: String,
     pub attributes: Vec<Attribute>,
+    pub width: Shape,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -134,6 +135,7 @@ pub struct Arch {
     pub name: String,
     pub attributes: Vec<Attribute>,
     pub register_files: Vec<RegisterFile>,
+    pub pc: Register,
     pub system_registers: Vec<SystemRegister>,
     pub environment_functions: Vec<EnvironmentFunction>,
     pub tables_int: Vec<TableInt>,
