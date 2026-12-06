@@ -144,3 +144,37 @@ pub struct Arch {
     pub snippets: Vec<Snippet>,
     pub instructions: Vec<Instruction>,
 }
+
+impl Arch {
+    pub fn register_file(&self, name: &str) -> Option<&RegisterFile> {
+        self.register_files.iter().find(|rf| rf.name == name)
+    }
+
+    pub fn system_register(&self, name: &str) -> Option<&SystemRegister> {
+        self.system_registers.iter().find(|sr| sr.name == name)
+    }
+
+    pub fn env_function(&self, name: &str) -> Option<&EnvironmentFunction> {
+        self.environment_functions.iter().find(|ef| ef.name == name)
+    }
+
+    pub fn table_int(&self, name: &str) -> Option<&TableInt> {
+        self.tables_int.iter().find(|t| t.name == name)
+    }
+
+    pub fn table_str(&self, name: &str) -> Option<&TableStr> {
+        self.tables_str.iter().find(|t| t.name == name)
+    }
+
+    pub fn operation(&self, name: &str) -> Option<&Operation> {
+        self.operations.iter().find(|op| op.name == name)
+    }
+
+    pub fn snippet(&self, name: &str) -> Option<&Snippet> {
+        self.snippets.iter().find(|s| s.name == name)
+    }
+
+    pub fn instruction(&self, name: &str) -> Option<&Instruction> {
+        self.instructions.iter().find(|i| i.name == name)
+    }
+}

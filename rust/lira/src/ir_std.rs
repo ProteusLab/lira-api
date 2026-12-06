@@ -61,17 +61,10 @@ pub enum StmtSpecificStd<'a> {
 }
 
 impl Statement {
-    pub fn as_stmt<'a>(&'a self, idx: &'a ArchIndex<'a>) -> anyhow::Result<StmtSpecificStd<'a>> {
-        self.as_stmt_(idx).with_context(|| self.to_string())
+    pub fn as_stmt<'a>(&'a self, arch: &'a Arch) -> anyhow::Result<StmtSpecificStd<'a>> {
+        self.as_stmt_(arch).with_context(|| self.to_string())
     }
-    pub fn as_stmt_<'a>(&'a self, idx: &'a ArchIndex<'a>) -> anyhow::Result<StmtSpecificStd<'a>> {
-        macro_rules! get {
-            ($field:ident) => {
-                idx.$field.get(self.specifier.as_str()).ok_or_else(|| {
-                    anyhow::anyhow!("no {} {}", stringify!($field), self.specifier)
-                })?
-            };
-        }
+    pub fn as_stmt_<'a>(&'a self, arch: &'a Arch) -> anyhow::Result<StmtSpecificStd<'a>> {
         Ok(match self.kind.as_str() {
             "index" => {
                 anyhow::ensure!(self.inputs.is_empty());
@@ -103,30 +96,30 @@ impl Statement {
 
             "read" => {
                 anyhow::ensure!(self.inputs.len() == 1);
-                let rf = get!(rf);
+                let rf = arch.register_file(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no register file {}", self.specifier))?;
                 let rsi = self.inputs[0].as_str();
                 StmtSpecificStd::Read { rf, rsi }
             }
             "write" => {
                 anyhow::ensure!(self.inputs.len() == 2);
-                let rf = get!(rf);
+                let rf = arch.register_file(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no register file {}", self.specifier))?;
                 let rsi = &self.inputs[0];
                 let value = &self.inputs[1];
                 StmtSpecificStd::Write { rf, rsi, value }
             }
 
             "op" => {
-                let op = get!(op);
+                let op = arch.operation(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no operation {}", self.specifier))?;
                 let args = &self.inputs[..];
                 StmtSpecificStd::Op { op, args }
             }
             "env" => {
-                let env = get!(env);
+                let env = arch.env_function(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no env function {}", self.specifier))?;
                 let args = &self.inputs[..];
                 StmtSpecificStd::Env { env, args }
             }
             "cond_env" => {
-                let env = get!(env);
+                let env = arch.env_function(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no env function {}", self.specifier))?;
                 anyhow::ensure!(self.inputs.len() == 1 + env.outputs.len() + env.inputs.len());
                 anyhow::ensure!(self.outputs.len() == env.outputs.len());
                 let cond = &self.inputs[0];
@@ -151,17 +144,17 @@ impl Statement {
                 }
             }
             "fold" => {
-                let op = get!(op);
+                let op = arch.operation(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no operation {}", self.specifier))?;
                 let args = &self.inputs[..];
                 StmtSpecificStd::Fold { op, args }
             }
             "scan" => {
-                let op = get!(op);
+                let op = arch.operation(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no operation {}", self.specifier))?;
                 let args = &self.inputs[..];
                 StmtSpecificStd::Scan { op, args }
             }
             "alias" => {
-                let semantic = get!(snippet);
+                let semantic = arch.snippet(self.specifier.as_str()).ok_or_else(|| anyhow::anyhow!("no snippet {}", self.specifier))?;
                 let args = &self.inputs[..];
                 StmtSpecificStd::Alias { semantic, args }
             }
