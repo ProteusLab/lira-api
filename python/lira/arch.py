@@ -165,3 +165,37 @@ class Arch(Component):
     operations: list[Operation]
     snippets: list[Snippet]
     instructions: list[Instruction]
+
+    def __post_init__(self) -> None:
+        self._rf = {rf.name: rf for rf in self.register_files}
+        self._sr = {sr.name: sr for sr in self.system_registers}
+        self._env = {ef.name: ef for ef in self.environment_functions}
+        self._tables = {ti.name: ti for ti in self.tables_int}
+        self._tables_str = {ts.name: ts for ts in self.tables_str}
+        self._op = {op.name: op for op in self.operations}
+        self._snippet = {sn.name: sn for sn in self.snippets}
+        self._instr = {ins.name: ins for ins in self.instructions}
+
+    def register_file(self, name: str) -> RegisterFile:
+        return self._rf[name]
+
+    def system_register(self, name: str) -> SystemRegister:
+        return self._sr[name]
+
+    def env_function(self, name: str) -> EnvironmentFunction:
+        return self._env[name]
+
+    def table_int(self, name: str) -> TableInt:
+        return self._tables[name]
+
+    def table_str(self, name: str) -> TableStr:
+        return self._tables_str[name]
+
+    def operation(self, name: str) -> Operation:
+        return self._op[name]
+
+    def snippet(self, name: str) -> Snippet:
+        return self._snippet[name]
+
+    def instruction(self, name: str) -> Instruction:
+        return self._instr[name]
