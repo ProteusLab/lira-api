@@ -25,3 +25,9 @@ class Statement:
 @dataclass
 class StatementSeq:
     stmts: list[Statement]
+
+    def __iter__(self):
+        return iter(self.stmts)
+
+    def __len__(self) -> int:
+        return len(self.stmts)

@@ -1,0 +1,8 @@
+# PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/snippet.lira --inputs 8:12 --snippet interpreter/examples/square.lira
+# > -112
+# output[0] = [144]
+
+8 x = input 0
+8 squared = snippet square x
+= debug.print dec squared
+= output _ squared
