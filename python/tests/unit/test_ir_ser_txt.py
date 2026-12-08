@@ -59,7 +59,7 @@ class TestIrSerTxt:
         text = serialize_statement_seq(stmts)
         seq2 = deserialize_statement_seq(text)
         assert seq2.stmts[0].kind == "env"
-        assert seq2.stmts[-1].kind == "cond_env"
+        assert seq2.stmts[-1].kind == "cond.env"
 
     def test_builder_decode_snippet(self):
         sb = SnippetBuilder("decode_0")
