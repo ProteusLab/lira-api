@@ -255,6 +255,62 @@ class SeqBuilder:
         stmt = Statement(shape, [], [], "write", rf.name, [rsi.name, value.name])
         self.stmts.append(stmt)
 
+    def sys_reg_read(
+        self, sr: SystemRegister, field: SystemRegisterField
+    ) -> Value:
+        width = field.msb - field.lsb + 1
+        out = self._new_temp(width)
+        stmt = Statement(
+            Shape(1), [out.name], [width], "sys_reg.read",
+            f"{sr.name}.{field.name}", [],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def sys_reg_write(
+        self, sr: SystemRegister, field: SystemRegisterField, value: Value
+    ):
+        width = field.msb - field.lsb + 1
+        if value.width != width:
+            raise ValueError(
+                f"sys_reg_write: field {sr.name}.{field.name} width {width} "
+                f"!= value width {value.width}"
+            )
+        stmt = Statement(
+            Shape(1), [], [], "sys_reg.write",
+            f"{sr.name}.{field.name}", [value.name],
+        )
+        self.stmts.append(stmt)
+
+    def cond_sys_reg_read(
+        self, sr: SystemRegister, field: SystemRegisterField,
+        cond: Value, on_false: Value,
+    ) -> Value:
+        width = field.msb - field.lsb + 1
+        out = self._new_temp(width)
+        stmt = Statement(
+            Shape(1), [out.name], [width], "cond.sys_reg.read",
+            f"{sr.name}.{field.name}", [cond.name, on_false.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def cond_sys_reg_write(
+        self, sr: SystemRegister, field: SystemRegisterField,
+        cond: Value, value: Value,
+    ):
+        width = field.msb - field.lsb + 1
+        if value.width != width:
+            raise ValueError(
+                f"cond_sys_reg_write: field {sr.name}.{field.name} width "
+                f"{width} != value width {value.width}"
+            )
+        stmt = Statement(
+            Shape(1), [], [], "cond.sys_reg.write",
+            f"{sr.name}.{field.name}", [cond.name, value.name],
+        )
+        self.stmts.append(stmt)
+
     def const(self, value: int, width: int = 32) -> Value:
         out = self._new_temp(width)
         stmt = Statement(Shape(1), [out.name], [width], "const", str(value), [])
@@ -554,6 +610,28 @@ class SnippetBuilder:
         self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
         self.seq.write(rf, rsi, value, shape)
+
+    def sys_reg_read(
+        self, sr: SystemRegister, field: SystemRegisterField
+    ) -> Value:
+        return self.seq.sys_reg_read(sr, field)
+
+    def sys_reg_write(
+        self, sr: SystemRegister, field: SystemRegisterField, value: Value
+    ):
+        self.seq.sys_reg_write(sr, field, value)
+
+    def cond_sys_reg_read(
+        self, sr: SystemRegister, field: SystemRegisterField,
+        cond: Value, on_false: Value,
+    ) -> Value:
+        return self.seq.cond_sys_reg_read(sr, field, cond, on_false)
+
+    def cond_sys_reg_write(
+        self, sr: SystemRegister, field: SystemRegisterField,
+        cond: Value, value: Value,
+    ):
+        self.seq.cond_sys_reg_write(sr, field, cond, value)
 
     def const(self, value: int, width: int = 32) -> Value:
         return self.seq.const(value, width)

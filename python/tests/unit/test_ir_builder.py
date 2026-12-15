@@ -7,6 +7,8 @@ from python.lira.arch import (
     RegisterFile,
     EnvironmentFunction,
     InstructionEncoding,
+    SystemRegister,
+    SystemRegisterField,
 )
 from python.lira.ir_builder import (
     SeqBuilder,
@@ -139,6 +141,50 @@ class TestSeqBuilder:
         write_mem = rv32i_envs["writeMem32"]
         result = seq.cond_env(write_mem, cond, [addr], [fallback])
         assert len(result) == 0
+
+    def test_sys_reg_read_write(self):
+        seq = SeqBuilder()
+        sr = SystemRegister(
+            "PSTATE", [],
+            size=64,
+            fields=[SystemRegisterField(name="C", attributes=[], lsb=1, msb=1),
+                    SystemRegisterField(name="EL", attributes=[], lsb=2, msb=3)],
+        )
+        v = seq.sys_reg_read(sr, sr.fields[0])
+        assert v.width == 1
+        seq.sys_reg_write(sr, sr.fields[0], v)
+        el = seq.sys_reg_read(sr, sr.fields[1])
+        assert el.width == 2
+        stmts = seq.build().stmts
+        read = stmts[0]
+        assert read.kind == "sys_reg.read"
+        assert read.specifier == "PSTATE.C"
+        write = stmts[1]
+        assert write.kind == "sys_reg.write"
+        assert write.inputs == [v.name]
+        # width mismatch must raise
+        with pytest.raises(ValueError):
+            seq.sys_reg_write(sr, sr.fields[0], el)
+
+    def test_cond_sys_reg_read_write(self):
+        seq = SeqBuilder()
+        sr = SystemRegister(
+            "PSTATE", [],
+            size=64,
+            fields=[SystemRegisterField(name="C", attributes=[], lsb=1, msb=1)],
+        )
+        cond = seq.const(1, 1)
+        fallback = seq.const(0, 1)
+        v = seq.cond_sys_reg_read(sr, sr.fields[0], cond, fallback)
+        assert v.width == 1
+        seq.cond_sys_reg_write(sr, sr.fields[0], cond, v)
+        stmts = seq.build().stmts
+        read = stmts[2]
+        assert read.kind == "cond.sys_reg.read"
+        assert read.inputs == [cond.name, fallback.name]
+        write = stmts[3]
+        assert write.kind == "cond.sys_reg.write"
+        assert write.inputs == [cond.name, v.name]
 
 
 class TestSnippetBuilder:
