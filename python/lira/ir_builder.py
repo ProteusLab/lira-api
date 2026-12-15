@@ -261,7 +261,6 @@ class SeqBuilder:
         self.stmts.append(stmt)
 
     def replicate(self, value: Value, shape: Shape) -> Value:
-        """Broadcast a scalar value across ``shape`` (kind='replicate')."""
         out = self._new_temp(value.width)
         stmt = Statement(
             shape, [out.name], [value.width], "replicate", "_", [value.name])
@@ -269,7 +268,6 @@ class SeqBuilder:
         return out
 
     def reduce(self, operation: Operation, inputs: List[Value]) -> Value:
-        """Reduce ``inputs`` to one scalar via ``operation`` (kind='reduce')."""
         out = self._new_temp(operation.outputs[0])
         stmt = Statement(
             Shape(1), [out.name], [operation.outputs[0]], "reduce",
@@ -279,7 +277,6 @@ class SeqBuilder:
         return out
 
     def gather(self, value: Value, idx: Value, on_false: Value) -> Value:
-        """Extract one element of ``value`` at index ``idx`` (kind='gather')."""
         out = self._new_temp(value.width)
         stmt = Statement(
             Shape(1), [out.name], [value.width], "gather", "_",
@@ -290,10 +287,6 @@ class SeqBuilder:
 
     def alias(self, snippet_name: str, args: List[Value],
               out_widths: List[int]) -> List[Value]:
-        """Emit a snippet call (kind='alias') with ``len(out_widths)`` outputs.
-
-        Output i binds positionally to the snippet's own ``output(v, i)``
-        statement; all outputs share one Shape(1)."""
         outs = [self._new_temp(w) for w in out_widths]
         stmt = Statement(
             Shape(1), [o.name for o in outs], list(out_widths),
