@@ -27,9 +27,10 @@ class SeqBuilder:
         self._temp_counter += 1
         return Value(f"_t{self._temp_counter}", width)
 
-    def _emit_op(self, op: Operation, inputs: List[str], out_bits: int) -> Value:
+    def _emit_op(self, op: Operation, inputs: List[str], out_bits: int,
+                 shape: Shape = Shape(1)) -> Value:
         out = self._new_temp(out_bits)
-        self.add_op(op, inputs, [out.name])
+        self.add_op(op, inputs, [out.name], shape)
         return out
 
     def check_width_match(self, a: Value, b: Value):
@@ -190,7 +191,8 @@ class SeqBuilder:
             raise TypeError("div_s: default width mismatch")
         return self._emit_op(DivS(a.width), [a.name, b.name, default.name], a.width)
 
-    def select(self, cond: Value, true_val: Value, false_val: Value) -> Value:
+    def select(self, cond: Value, true_val: Value, false_val: Value,
+               shape: Shape = Shape(1)) -> Value:
         if cond.width != 1:
             raise TypeError("select: condition must be 1-bit")
         if true_val.width != false_val.width:
@@ -199,6 +201,7 @@ class SeqBuilder:
             Select(true_val.width),
             [cond.name, true_val.name, false_val.name],
             true_val.width,
+            shape,
         )
 
     # ------------------------------------------------------------------
@@ -241,9 +244,11 @@ class SeqBuilder:
     # NOTE: Building python/lira/ir_std.py objects
     # ------------------------------------------------------------------
     def read(
-        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1)
+        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1),
+        width: Optional[int] = None,
     ) -> Value:
-        width = rf.reg_size.lanes_base
+        if width is None:
+            width = rf.reg_size.lanes_base
         out = self._new_temp(width)
         stmt = Statement(shape, [out.name], [width], "read", rf.name, [rsi.name])
         self.stmts.append(stmt)
@@ -254,6 +259,48 @@ class SeqBuilder:
     ):
         stmt = Statement(shape, [], [], "write", rf.name, [rsi.name, value.name])
         self.stmts.append(stmt)
+
+    def replicate(self, value: Value, shape: Shape) -> Value:
+        """Broadcast a scalar value across ``shape`` (kind='replicate')."""
+        out = self._new_temp(value.width)
+        stmt = Statement(
+            shape, [out.name], [value.width], "replicate", "_", [value.name])
+        self.stmts.append(stmt)
+        return out
+
+    def reduce(self, operation: Operation, inputs: List[Value]) -> Value:
+        """Reduce ``inputs`` to one scalar via ``operation`` (kind='reduce')."""
+        out = self._new_temp(operation.outputs[0])
+        stmt = Statement(
+            Shape(1), [out.name], [operation.outputs[0]], "reduce",
+            operation.name, [v.name for v in inputs],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def gather(self, value: Value, idx: Value, on_false: Value) -> Value:
+        """Extract one element of ``value`` at index ``idx`` (kind='gather')."""
+        out = self._new_temp(value.width)
+        stmt = Statement(
+            Shape(1), [out.name], [value.width], "gather", "_",
+            [value.name, idx.name, on_false.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def alias(self, snippet_name: str, args: List[Value],
+              out_widths: List[int]) -> List[Value]:
+        """Emit a snippet call (kind='alias') with ``len(out_widths)`` outputs.
+
+        Output i binds positionally to the snippet's own ``output(v, i)``
+        statement; all outputs share one Shape(1)."""
+        outs = [self._new_temp(w) for w in out_widths]
+        stmt = Statement(
+            Shape(1), [o.name for o in outs], list(out_widths),
+            "alias", snippet_name, [v.name for v in args],
+        )
+        self.stmts.append(stmt)
+        return outs
 
     def sys_reg_read(
         self, sr: SystemRegister, field: SystemRegisterField
@@ -380,12 +427,14 @@ class SeqBuilder:
         stmt = Statement(shape, outputs, out_types, "op", op.name, inputs)
         self.stmts.append(stmt)
 
-    def op(self, operation: Operation, inputs: List[Value]) -> Value:
+    def op(self, operation: Operation, inputs: List[Value],
+           shape: Shape = Shape(1)) -> Value:
         if len(operation.outputs) != 1:
             raise ValueError(
                 f"Operation {operation.name} has {len(operation.outputs)} outputs, use op_multi"
             )
-        return self._emit_op(operation, [v.name for v in inputs], operation.outputs[0])
+        return self._emit_op(operation, [v.name for v in inputs],
+                             operation.outputs[0], shape)
 
     def op_multi(self, operation: Operation, inputs: List[Value]) -> List[Value]:
         outputs = [self._new_temp(w) for w in operation.outputs]
@@ -565,9 +614,10 @@ class SnippetBuilder:
         self._cache_op(DivS, a.width)
         return self.seq.div_s(a, b, default)
 
-    def select(self, cond: Value, true_val: Value, false_val: Value) -> Value:
+    def select(self, cond: Value, true_val: Value, false_val: Value,
+               shape: Shape = Shape(1)) -> Value:
         self._cache_op(Select, true_val.width)
-        return self.seq.select(cond, true_val, false_val)
+        return self.seq.select(cond, true_val, false_val, shape)
 
     def extract(self, val: Value, lsb: Value, out_width: int) -> Value:
         self._cache_op(Lsr, val.width)
@@ -602,14 +652,28 @@ class SnippetBuilder:
     # NOTE: Building python/lira/ir_std.py objects
     # ------------------------------------------------------------------
     def read(
-        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1)
+        self, rf: RegisterFile, rsi: Value, shape: Shape = Shape(1),
+        width: Optional[int] = None,
     ) -> Value:
-        return self.seq.read(rf, rsi, shape)
+        return self.seq.read(rf, rsi, shape, width)
 
     def write(
         self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
         self.seq.write(rf, rsi, value, shape)
+
+    def replicate(self, value: Value, shape: Shape) -> Value:
+        return self.seq.replicate(value, shape)
+
+    def reduce(self, operation: Operation, inputs: List[Value]) -> Value:
+        return self.seq.reduce(operation, inputs)
+
+    def gather(self, value: Value, idx: Value, on_false: Value) -> Value:
+        return self.seq.gather(value, idx, on_false)
+
+    def alias(self, snippet_name: str, args: List[Value],
+              out_widths: List[int]) -> List[Value]:
+        return self.seq.alias(snippet_name, args, out_widths)
 
     def sys_reg_read(
         self, sr: SystemRegister, field: SystemRegisterField
@@ -660,9 +724,10 @@ class SnippetBuilder:
     # ------------------------------------------------------------------
     # NOTE: Others
     # ------------------------------------------------------------------
-    def op(self, operation: Operation, inputs: List[Value]) -> Value:
+    def op(self, operation: Operation, inputs: List[Value],
+           shape: Shape = Shape(1)) -> Value:
         self._op_cache[operation.name] = operation
-        return self.seq.op(operation, inputs)
+        return self.seq.op(operation, inputs, shape)
 
     def op_multi(self, operation: Operation, inputs: List[Value]) -> List[Value]:
         return self.seq.op_multi(operation, inputs)
