@@ -260,6 +260,14 @@ class SeqBuilder:
         stmt = Statement(shape, [], [], "write", rf.name, [rsi.name, value.name])
         self.stmts.append(stmt)
 
+    def cond_write(
+        self, rf: RegisterFile, rsi: Value, cond: Value,
+        value: Value, shape: Shape = Shape(1)
+    ):
+        stmt = Statement(shape, [], [], "cond.write", rf.name,
+                         [cond.name, rsi.name, value.name])
+        self.stmts.append(stmt)
+
     def replicate(self, value: Value, shape: Shape) -> Value:
         out = self._new_temp(value.width)
         stmt = Statement(
@@ -654,6 +662,12 @@ class SnippetBuilder:
         self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
         self.seq.write(rf, rsi, value, shape)
+
+    def cond_write(
+        self, rf: RegisterFile, rsi: Value, cond: Value,
+        value: Value, shape: Shape = Shape(1)
+    ):
+        self.seq.cond_write(rf, rsi, cond, value, shape)
 
     def replicate(self, value: Value, shape: Shape) -> Value:
         return self.seq.replicate(value, shape)
