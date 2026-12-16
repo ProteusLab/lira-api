@@ -244,6 +244,22 @@ class TestSeqBuilder:
         assert alias_stmt.specifier == "AddWithCarry_64"
         assert alias_stmt.outputs_types == [64, 4]
 
+    def test_cond_write(self):
+        seq = SeqBuilder()
+        rf = RegisterFile(
+            "X", [], Shape(64),
+            [Register(f"x{i}", Shape(64)) for i in range(4)],
+        )
+        idx = seq.const(2, 32)
+        cond = seq.const(1, 1)
+        val = seq.const(42, 64)
+        seq.cond_write(rf, idx, cond, val)
+        stmts = seq.build().stmts
+        write = stmts[-1]
+        assert write.kind == "cond.write"
+        assert write.inputs == [cond.name, idx.name, val.name]
+        assert write.specifier == "X"
+
 
 class TestSnippetBuilder:
     def test_build_snippet(self):
