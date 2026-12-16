@@ -186,6 +186,64 @@ class TestSeqBuilder:
         assert write.kind == "cond.sys_reg.write"
         assert write.inputs == [cond.name, v.name]
 
+    def test_shape_aware_op_select(self):
+        seq = SeqBuilder()
+        shape = Shape(16, "VL_div_128")
+        a = seq.const(5, 8)
+        b = seq.const(3, 8)
+        cond = seq.const(1, 1)
+        v = seq.op(Add(8), [a, b], shape)
+        assert v.width == 8
+        s = seq.select(cond, v, a, shape)
+        stmts = seq.build().stmts
+        assert stmts[3].kind == "op" and stmts[3].shape == shape
+        assert stmts[4].kind == "op" and stmts[4].shape == shape
+        # default shape stays scalar
+        scalar = seq.op(Add(8), [a, b])
+        assert seq.build().stmts[5].shape == Shape(1)
+
+    def test_shape_aware_read(self):
+        seq = SeqBuilder()
+        rf = RegisterFile(
+            "Z", [], Shape(128, "VL_div_128"),
+            [Register(f"z{i}", Shape(128, "VL_div_128")) for i in range(4)],
+        )
+        idx = seq.const(2, 32)
+        shape = Shape(16)
+        v = seq.read(rf, idx, shape, width=8)
+        assert v.width == 8
+        stmts = seq.build().stmts
+        assert stmts[1].kind == "read"
+        assert stmts[1].shape == shape
+        assert stmts[1].outputs_types == [8]
+        # without width override the register width is used
+        full = seq.read(rf, idx, shape)
+        assert full.width == 128
+
+    def test_replicate_reduce_gather_alias(self):
+        seq = SeqBuilder()
+        shape = Shape(8, "VL_div_128")
+        src = seq.const(7, 16)
+        rep = seq.replicate(src, shape)
+        assert rep.width == 16
+        red = seq.reduce(Add(8), [rep, rep])
+        assert red.width == 8
+        idx = seq.const(0, 16)
+        zero = seq.const(0, 16)
+        el = seq.gather(src, idx, zero)
+        assert el.width == 16
+        outs = seq.alias("AddWithCarry_64", [src, src, zero], [64, 4])
+        assert [o.width for o in outs] == [64, 4]
+        stmts = seq.build().stmts
+        kinds = [(s.kind, s.shape) for s in stmts]
+        assert ("replicate", shape) in kinds
+        assert ("reduce", Shape(1)) in kinds
+        assert ("gather", Shape(1)) in kinds
+        alias_stmt = stmts[-1]
+        assert alias_stmt.kind == "alias"
+        assert alias_stmt.specifier == "AddWithCarry_64"
+        assert alias_stmt.outputs_types == [64, 4]
+
 
 class TestSnippetBuilder:
     def test_build_snippet(self):
