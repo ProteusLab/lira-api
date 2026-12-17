@@ -1,0 +1,9 @@
+# PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/vector.lira --inputs '8:[1,2,0xff]' '8:[3,4,0]'
+# > [4, 6, -1]
+# output[0] = [4, 6, 255]
+
+3 8 a = input 0
+3 8 b = input 1
+3 8 sum = op.g add a b
+3 = debug.print dec sum
+= output _ sum
