@@ -77,7 +77,8 @@ class StmtEnv:
     env: EnvironmentFunction
     args: list[str]
 
-class CondEnv:
+@dataclass
+class StmtCondEnv:
     kind: ClassVar[StmtKind] = StmtKind.COND_ENV
     env: EnvironmentFunction
     cond: str
@@ -118,6 +119,7 @@ class StmtScan:
     args: list[str]
 
 @dataclass
-class StmtAlias:
-    semantic: Snippet
+class StmtSnippet:
+    kind: ClassVar[StmtKind] = StmtKind.SNIPPET
+    snippet: Snippet
     args: list[str]

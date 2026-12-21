@@ -3,6 +3,7 @@ from typing import List, Optional, Dict, Tuple
 from .ir import *
 from .arch import *
 from .ir_ops import *
+from .ir_std import StmtKind
 
 
 class Value:
@@ -250,73 +251,78 @@ class SeqBuilder:
         if width is None:
             width = rf.reg_size.lanes_base
         out = self._new_temp(width)
-        stmt = Statement(shape, [out.name], [width], "read", rf.name, [rsi.name])
+        stmt = Statement(shape, [out.name], [width], StmtKind.READ, rf.name, [rsi.name])
         self.stmts.append(stmt)
         return out
 
     def write(
         self, rf: RegisterFile, rsi: Value, value: Value, shape: Shape = Shape(1)
     ):
-        stmt = Statement(shape, [], [], "write", rf.name, [rsi.name, value.name])
+        stmt = Statement(shape, [], [], StmtKind.WRITE, rf.name, [rsi.name, value.name])
         self.stmts.append(stmt)
 
     def cond_write(
         self, rf: RegisterFile, rsi: Value, cond: Value,
         value: Value, shape: Shape = Shape(1)
     ):
-        stmt = Statement(shape, [], [], "cond.write", rf.name,
+        stmt = Statement(shape, [], [], StmtKind.COND_WRITE, rf.name,
                          [cond.name, rsi.name, value.name])
         self.stmts.append(stmt)
 
-    def replicate(self, value: Value, shape: Shape) -> Value:
+    def broadcast(self, value: Value, shape: Shape) -> Value:
         out = self._new_temp(value.width)
         stmt = Statement(
-            shape, [out.name], [value.width], "replicate", "_", [value.name])
+            shape, [out.name], [value.width], StmtKind.BROADCAST, "_", [value.name])
         self.stmts.append(stmt)
         return out
 
-    def reduce(self, operation: Operation, inputs: List[Value]) -> Value:
-        out = self._new_temp(operation.outputs[0])
+    def fold(self, operation: Operation, state: List[Value],
+             vectors: List[Value], shape: Shape = Shape(1)) -> List[Value]:
+        outputs = [self._new_temp(w) for w in operation.outputs]
         stmt = Statement(
-            Shape(1), [out.name], [operation.outputs[0]], "reduce",
-            operation.name, [v.name for v in inputs],
+            shape, [o.name for o in outputs], list(operation.outputs),
+            StmtKind.FOLD_OP, operation.name,
+            [v.name for v in state] + [v.name for v in vectors],
         )
         self.stmts.append(stmt)
-        return out
+        return outputs
 
-    def gather(self, value: Value, idx: Value, on_false: Value) -> Value:
+    def gather(self, value: Value, idx: Value, on_false: Value,
+               shape: Shape = Shape(1)) -> Value:
         out = self._new_temp(value.width)
         stmt = Statement(
-            Shape(1), [out.name], [value.width], "gather", "_",
+            shape, [out.name], [value.width], StmtKind.GATHER, "_",
             [value.name, idx.name, on_false.name],
         )
         self.stmts.append(stmt)
         return out
 
-    def alias(self, snippet_name: str, args: List[Value],
-              out_widths: List[int]) -> List[Value]:
+    def snippet(self, snippet_name: str, args: List[Value],
+                out_widths: List[int]) -> List[Value]:
         outs = [self._new_temp(w) for w in out_widths]
         stmt = Statement(
             Shape(1), [o.name for o in outs], list(out_widths),
-            "alias", snippet_name, [v.name for v in args],
+            StmtKind.SNIPPET, snippet_name, [v.name for v in args],
         )
         self.stmts.append(stmt)
         return outs
 
     def sys_reg_read(
-        self, sr: SystemRegister, field: SystemRegisterField
+        self, sr: SystemRegister, field: SystemRegisterField,
+        shape: Shape = Shape(1),
     ) -> Value:
         width = field.msb - field.lsb + 1
         out = self._new_temp(width)
         stmt = Statement(
-            Shape(1), [out.name], [width], "sys_reg.read",
+            shape, [out.name], [width], StmtKind.SYS_REG_READ,
             f"{sr.name}.{field.name}", [],
         )
         self.stmts.append(stmt)
         return out
 
     def sys_reg_write(
-        self, sr: SystemRegister, field: SystemRegisterField, value: Value
+        self, sr: SystemRegister, field: SystemRegisterField, value: Value,
+        shape: Shape = Shape(1),
     ):
         width = field.msb - field.lsb + 1
         if value.width != width:
@@ -325,19 +331,19 @@ class SeqBuilder:
                 f"!= value width {value.width}"
             )
         stmt = Statement(
-            Shape(1), [], [], "sys_reg.write",
+            shape, [], [], StmtKind.SYS_REG_WRITE,
             f"{sr.name}.{field.name}", [value.name],
         )
         self.stmts.append(stmt)
 
     def cond_sys_reg_read(
         self, sr: SystemRegister, field: SystemRegisterField,
-        cond: Value, on_false: Value,
+        cond: Value, on_false: Value, shape: Shape = Shape(1),
     ) -> Value:
         width = field.msb - field.lsb + 1
         out = self._new_temp(width)
         stmt = Statement(
-            Shape(1), [out.name], [width], "cond.sys_reg.read",
+            shape, [out.name], [width], StmtKind.COND_SYS_REG_READ,
             f"{sr.name}.{field.name}", [cond.name, on_false.name],
         )
         self.stmts.append(stmt)
@@ -345,7 +351,7 @@ class SeqBuilder:
 
     def cond_sys_reg_write(
         self, sr: SystemRegister, field: SystemRegisterField,
-        cond: Value, value: Value,
+        cond: Value, value: Value, shape: Shape = Shape(1),
     ):
         width = field.msb - field.lsb + 1
         if value.width != width:
@@ -354,30 +360,49 @@ class SeqBuilder:
                 f"{width} != value width {value.width}"
             )
         stmt = Statement(
-            Shape(1), [], [], "cond.sys_reg.write",
+            shape, [], [], StmtKind.COND_SYS_REG_WRITE,
             f"{sr.name}.{field.name}", [cond.name, value.name],
+        )
+        self.stmts.append(stmt)
+
+    def cond_pc_read(self, cond: Value, fallback: Value) -> Value:
+        out = self._new_temp(fallback.width)
+        stmt = Statement(
+            Shape(1), [out.name], [fallback.width],
+            StmtKind.COND_PC_READ, "_", [cond.name, fallback.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def cond_pc_write(self, cond: Value, value: Value):
+        stmt = Statement(
+            Shape(1), [], [], StmtKind.COND_PC_WRITE, "_",
+            [cond.name, value.name],
         )
         self.stmts.append(stmt)
 
     def const(self, value: int, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1), [out.name], [width], "const", str(value), [])
+        stmt = Statement(Shape(1), [out.name], [width], StmtKind.CONST, str(value), [])
         self.stmts.append(stmt)
         return out
 
     def dyn_const(self, name: str, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1), [out.name], [width], "dyn_const", name, [])
+        stmt = Statement(Shape(1), [out.name], [width], StmtKind.DYN_CONST, name, [])
         self.stmts.append(stmt)
         return out
 
-    def env(self, env_func: EnvironmentFunction, inputs: List[Value]) -> List[Value]:
+    def env(
+        self, env_func: EnvironmentFunction, inputs: List[Value],
+        shape: Shape = Shape(1),
+    ) -> List[Value]:
         outputs = [self._new_temp(w) for w in env_func.outputs]
         stmt = Statement(
-            Shape(1),
+            shape,
             [o.name for o in outputs],
             env_func.outputs,
-            "env",
+            StmtKind.ENV,
             env_func.name,
             [v.name for v in inputs],
         )
@@ -390,14 +415,15 @@ class SeqBuilder:
         cond: Value,
         inputs: List[Value],
         on_false: List[Value],
+        shape: Shape = Shape(1),
     ) -> List[Value]:
         outputs = [self._new_temp(w) for w in env_func.outputs]
         all_inputs = [cond.name] + [v.name for v in on_false] + [v.name for v in inputs]
         stmt = Statement(
-            Shape(1),
+            shape,
             [o.name for o in outputs],
             env_func.outputs,
-            "cond.env",
+            StmtKind.COND_ENV,
             env_func.name,
             all_inputs,
         )
@@ -406,12 +432,12 @@ class SeqBuilder:
 
     def input(self, idx: int, width: int = 32) -> Value:
         out = self._new_temp(width)
-        stmt = Statement(Shape(1), [out.name], [width], "input", str(idx), [])
+        stmt = Statement(Shape(1), [out.name], [width], StmtKind.INPUT, str(idx), [])
         self.stmts.append(stmt)
         return out
 
     def output(self, value: Value, idx: int):
-        stmt = Statement(Shape(1), [], [], "output", str(idx), [value.name])
+        stmt = Statement(Shape(1), [], [], StmtKind.OUTPUT, str(idx), [value.name])
         self.stmts.append(stmt)
 
     # ------------------------------------------------------------------
@@ -425,7 +451,7 @@ class SeqBuilder:
         shape: Shape = Shape(1),
     ):
         out_types = op.outputs
-        stmt = Statement(shape, outputs, out_types, "op", op.name, inputs)
+        stmt = Statement(shape, outputs, out_types, StmtKind.OP, op.name, inputs)
         self.stmts.append(stmt)
 
     def op(self, operation: Operation, inputs: List[Value],
@@ -441,6 +467,104 @@ class SeqBuilder:
         outputs = [self._new_temp(w) for w in operation.outputs]
         self.add_op(operation, [v.name for v in inputs], [o.name for o in outputs])
         return outputs
+
+    def op_g(self, op_name: str, inputs: List[Value], out_width: int,
+             shape: Shape = Shape(1)) -> Value:
+        return self.op_g_multi(op_name, inputs, [out_width], shape)[0]
+
+    def op_g_multi(self, op_name: str, inputs: List[Value],
+                   out_widths: List[int], shape: Shape = Shape(1)) -> List[Value]:
+        outputs = [self._new_temp(w) for w in out_widths]
+        stmt = Statement(
+            shape, [o.name for o in outputs], list(out_widths),
+            StmtKind.OP_G, op_name, [v.name for v in inputs],
+        )
+        self.stmts.append(stmt)
+        return outputs
+
+    def extract_first(self, value: Value, shape: Shape) -> Value:
+        out = self._new_temp(value.width)
+        stmt = Statement(
+            shape, [out.name], [value.width], StmtKind.EXTRACT_FIRST, "_",
+            [value.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def extend_zero_vec(self, value: Value, shape: Shape) -> Value:
+        out = self._new_temp(value.width)
+        stmt = Statement(
+            shape, [out.name], [value.width], StmtKind.EXTEND_ZERO, "_",
+            [value.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def extend_ones_vec(self, value: Value, shape: Shape) -> Value:
+        out = self._new_temp(value.width)
+        stmt = Statement(
+            shape, [out.name], [value.width], StmtKind.EXTEND_ONES, "_",
+            [value.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def scan(self, operation: Operation, state: List[Value],
+             vectors: List[Value], shape: Shape) -> List[Value]:
+        state_dim = len(state)
+        if not 1 <= state_dim <= len(operation.outputs):
+            raise ValueError(
+                f"scan: operation {operation.name} must have at least one "
+                f"state output"
+            )
+        out_widths = list(operation.outputs[state_dim:])
+        outputs = [self._new_temp(w) for w in out_widths]
+        stmt = Statement(
+            shape, [o.name for o in outputs], out_widths,
+            StmtKind.SCAN_OP, operation.name,
+            [v.name for v in state] + [v.name for v in vectors],
+        )
+        self.stmts.append(stmt)
+        return outputs
+
+    def cvi(self, base: Value, enabled: Value, updates: Value,
+            idx: Value, shape: Shape) -> Value:
+        out = self._new_temp(base.width)
+        stmt = Statement(
+            shape, [out.name], [base.width], StmtKind.CVI, "_",
+            [base.name, enabled.name, updates.name, idx.name],
+        )
+        self.stmts.append(stmt)
+        return out
+
+    def index(self, stride: int, width: int, shape: Shape) -> Value:
+        out = self._new_temp(width)
+        stmt = Statement(shape, [out.name], [width], StmtKind.INDEX, str(stride), [])
+        self.stmts.append(stmt)
+        return out
+
+    # ------------------------------------------------------------------
+    # Formatter statements, syntax statements
+    # ------------------------------------------------------------------
+    def string(self, text: str):
+        stmt = Statement(Shape(1), [], [], StmtKind.STRING, text, [])
+        self.stmts.append(stmt)
+
+    def whitespace(self):
+        stmt = Statement(Shape(1), [], [], StmtKind.WHITESPACE, "_", [])
+        self.stmts.append(stmt)
+
+    def dyn_string(self, name: str):
+        stmt = Statement(Shape(1), [], [], StmtKind.DYN_STRING, name, [])
+        self.stmts.append(stmt)
+
+    def table_str(self, table: TableStr, index: Value):
+        stmt = Statement(Shape(1), [], [], StmtKind.TABLE_STR, table.name, [index.name])
+        self.stmts.append(stmt)
+
+    def format_dec(self, value: Value):
+        stmt = Statement(Shape(1), [], [], StmtKind.FORMAT, "dec", [value.name])
+        self.stmts.append(stmt)
 
     def build(self) -> StatementSeq:
         return StatementSeq(self.stmts)
@@ -669,40 +793,51 @@ class SnippetBuilder:
     ):
         self.seq.cond_write(rf, rsi, cond, value, shape)
 
-    def replicate(self, value: Value, shape: Shape) -> Value:
-        return self.seq.replicate(value, shape)
+    def broadcast(self, value: Value, shape: Shape) -> Value:
+        return self.seq.broadcast(value, shape)
 
-    def reduce(self, operation: Operation, inputs: List[Value]) -> Value:
-        return self.seq.reduce(operation, inputs)
+    def fold(self, operation: Operation, state: List[Value],
+             vectors: List[Value], shape: Shape = Shape(1)) -> List[Value]:
+        self._op_cache[operation.name] = operation
+        return self.seq.fold(operation, state, vectors, shape)
 
-    def gather(self, value: Value, idx: Value, on_false: Value) -> Value:
-        return self.seq.gather(value, idx, on_false)
+    def gather(self, value: Value, idx: Value, on_false: Value,
+               shape: Shape = Shape(1)) -> Value:
+        return self.seq.gather(value, idx, on_false, shape)
 
-    def alias(self, snippet_name: str, args: List[Value],
-              out_widths: List[int]) -> List[Value]:
-        return self.seq.alias(snippet_name, args, out_widths)
+    def snippet(self, snippet_name: str, args: List[Value],
+                out_widths: List[int]) -> List[Value]:
+        return self.seq.snippet(snippet_name, args, out_widths)
 
     def sys_reg_read(
-        self, sr: SystemRegister, field: SystemRegisterField
+        self, sr: SystemRegister, field: SystemRegisterField,
+        shape: Shape = Shape(1),
     ) -> Value:
-        return self.seq.sys_reg_read(sr, field)
+        return self.seq.sys_reg_read(sr, field, shape)
 
     def sys_reg_write(
-        self, sr: SystemRegister, field: SystemRegisterField, value: Value
+        self, sr: SystemRegister, field: SystemRegisterField, value: Value,
+        shape: Shape = Shape(1),
     ):
-        self.seq.sys_reg_write(sr, field, value)
+        self.seq.sys_reg_write(sr, field, value, shape)
 
     def cond_sys_reg_read(
         self, sr: SystemRegister, field: SystemRegisterField,
-        cond: Value, on_false: Value,
+        cond: Value, on_false: Value, shape: Shape = Shape(1),
     ) -> Value:
-        return self.seq.cond_sys_reg_read(sr, field, cond, on_false)
+        return self.seq.cond_sys_reg_read(sr, field, cond, on_false, shape)
 
     def cond_sys_reg_write(
         self, sr: SystemRegister, field: SystemRegisterField,
-        cond: Value, value: Value,
+        cond: Value, value: Value, shape: Shape = Shape(1),
     ):
-        self.seq.cond_sys_reg_write(sr, field, cond, value)
+        self.seq.cond_sys_reg_write(sr, field, cond, value, shape)
+
+    def cond_pc_read(self, cond: Value, fallback: Value) -> Value:
+        return self.seq.cond_pc_read(cond, fallback)
+
+    def cond_pc_write(self, cond: Value, value: Value):
+        self.seq.cond_pc_write(cond, value)
 
     def const(self, value: int, width: int = 32) -> Value:
         return self.seq.const(value, width)
@@ -710,8 +845,11 @@ class SnippetBuilder:
     def dyn_const(self, name: str, width: int = 32) -> Value:
         return self.seq.dyn_const(name, width)
 
-    def env(self, env_func: EnvironmentFunction, inputs: List[Value]) -> List[Value]:
-        return self.seq.env(env_func, inputs)
+    def env(
+        self, env_func: EnvironmentFunction, inputs: List[Value],
+        shape: Shape = Shape(1),
+    ) -> List[Value]:
+        return self.seq.env(env_func, inputs, shape)
 
     def cond_env(
         self,
@@ -719,14 +857,59 @@ class SnippetBuilder:
         cond: Value,
         inputs: List[Value],
         on_false: List[Value],
+        shape: Shape = Shape(1),
     ) -> List[Value]:
-        return self.seq.cond_env(env_func, cond, inputs, on_false)
+        return self.seq.cond_env(env_func, cond, inputs, on_false, shape)
 
     def input(self, idx: int, width: int = 32) -> Value:
         return self.seq.input(idx, width)
 
     def output(self, value: Value, idx: int):
         self.seq.output(value, idx)
+
+    def op_g(self, op_name: str, inputs: List[Value], out_width: int,
+             shape: Shape = Shape(1)) -> Value:
+        return self.seq.op_g(op_name, inputs, out_width, shape)
+
+    def op_g_multi(self, op_name: str, inputs: List[Value],
+                   out_widths: List[int], shape: Shape = Shape(1)) -> List[Value]:
+        return self.seq.op_g_multi(op_name, inputs, out_widths, shape)
+
+    def extract_first(self, value: Value, shape: Shape) -> Value:
+        return self.seq.extract_first(value, shape)
+
+    def extend_zero_vec(self, value: Value, shape: Shape) -> Value:
+        return self.seq.extend_zero_vec(value, shape)
+
+    def extend_ones_vec(self, value: Value, shape: Shape) -> Value:
+        return self.seq.extend_ones_vec(value, shape)
+
+    def scan(self, operation: Operation, state: List[Value],
+             vectors: List[Value], shape: Shape) -> List[Value]:
+        self._op_cache[operation.name] = operation
+        return self.seq.scan(operation, state, vectors, shape)
+
+    def cvi(self, base: Value, enabled: Value, updates: Value,
+            idx: Value, shape: Shape) -> Value:
+        return self.seq.cvi(base, enabled, updates, idx, shape)
+
+    def index(self, stride: int, width: int, shape: Shape) -> Value:
+        return self.seq.index(stride, width, shape)
+
+    def string(self, text: str):
+        self.seq.string(text)
+
+    def whitespace(self):
+        self.seq.whitespace()
+
+    def dyn_string(self, name: str):
+        self.seq.dyn_string(name)
+
+    def table_str(self, table: TableStr, index: Value):
+        self.seq.table_str(table, index)
+
+    def format_dec(self, value: Value):
+        self.seq.format_dec(value)
 
     # ------------------------------------------------------------------
     # NOTE: Others
