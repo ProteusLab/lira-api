@@ -1,6 +1,7 @@
 import pytest
 
 from python.lira.ir import Shape
+from python.lira.ir_std import StmtKind
 from python.lira.arch import (
     Attribute,
     Register,
@@ -9,6 +10,7 @@ from python.lira.arch import (
     InstructionEncoding,
     SystemRegister,
     SystemRegisterField,
+    TableStr,
 )
 from python.lira.ir_builder import (
     SeqBuilder,
@@ -102,8 +104,9 @@ class TestSeqBuilder:
         inp = seq.input(0, 32)
         seq.output(inp, 0)
         s = seq.build()
-        assert s.stmts[0].kind == "input"
-        assert s.stmts[1].kind == "output"
+        assert s.stmts[0].kind == StmtKind.INPUT
+        assert s.stmts[1].kind == StmtKind.OUTPUT
+        assert s.stmts[1].specifier == "0"
 
     def test_operations_map(self):
         snip = SnippetBuilder("test")
@@ -123,8 +126,8 @@ class TestSeqBuilder:
         assert v.width == 32
         seq.write(rv32i_rf, reg, v)
         kinds = {stmt.kind for stmt in seq.build().stmts}
-        assert "read" in kinds
-        assert "write" in kinds
+        assert StmtKind.READ in kinds
+        assert StmtKind.WRITE in kinds
 
     def test_env(self, rv32i_envs):
         seq = SeqBuilder()
@@ -157,10 +160,10 @@ class TestSeqBuilder:
         assert el.width == 2
         stmts = seq.build().stmts
         read = stmts[0]
-        assert read.kind == "sys_reg.read"
+        assert read.kind == StmtKind.SYS_REG_READ
         assert read.specifier == "PSTATE.C"
         write = stmts[1]
-        assert write.kind == "sys_reg.write"
+        assert write.kind == StmtKind.SYS_REG_WRITE
         assert write.inputs == [v.name]
         # width mismatch must raise
         with pytest.raises(ValueError):
@@ -180,10 +183,10 @@ class TestSeqBuilder:
         seq.cond_sys_reg_write(sr, sr.fields[0], cond, v)
         stmts = seq.build().stmts
         read = stmts[2]
-        assert read.kind == "cond.sys_reg.read"
+        assert read.kind == StmtKind.COND_SYS_REG_READ
         assert read.inputs == [cond.name, fallback.name]
         write = stmts[3]
-        assert write.kind == "cond.sys_reg.write"
+        assert write.kind == StmtKind.COND_SYS_REG_WRITE
         assert write.inputs == [cond.name, v.name]
 
     def test_shape_aware_op_select(self):
@@ -196,8 +199,8 @@ class TestSeqBuilder:
         assert v.width == 8
         s = seq.select(cond, v, a, shape)
         stmts = seq.build().stmts
-        assert stmts[3].kind == "op" and stmts[3].shape == shape
-        assert stmts[4].kind == "op" and stmts[4].shape == shape
+        assert stmts[3].kind == StmtKind.OP and stmts[3].shape == shape
+        assert stmts[4].kind == StmtKind.OP and stmts[4].shape == shape
         # default shape stays scalar
         scalar = seq.op(Add(8), [a, b])
         assert seq.build().stmts[5].shape == Shape(1)
@@ -213,36 +216,119 @@ class TestSeqBuilder:
         v = seq.read(rf, idx, shape, width=8)
         assert v.width == 8
         stmts = seq.build().stmts
-        assert stmts[1].kind == "read"
+        assert stmts[1].kind == StmtKind.READ
         assert stmts[1].shape == shape
         assert stmts[1].outputs_types == [8]
         # without width override the register width is used
         full = seq.read(rf, idx, shape)
         assert full.width == 128
 
-    def test_replicate_reduce_gather_alias(self):
+    def test_broadcast_fold_gather_snippet(self):
         seq = SeqBuilder()
         shape = Shape(8, "VL_div_128")
         src = seq.const(7, 16)
-        rep = seq.replicate(src, shape)
+        rep = seq.broadcast(src, shape)
         assert rep.width == 16
-        red = seq.reduce(Add(8), [rep, rep])
+        acc = seq.const(0, 8)
+        red = seq.fold(Add(8), [acc], [rep])[0]
         assert red.width == 8
         idx = seq.const(0, 16)
         zero = seq.const(0, 16)
         el = seq.gather(src, idx, zero)
         assert el.width == 16
-        outs = seq.alias("AddWithCarry_64", [src, src, zero], [64, 4])
+        outs = seq.snippet("AddWithCarry_64", [src, src, zero], [64, 4])
         assert [o.width for o in outs] == [64, 4]
         stmts = seq.build().stmts
         kinds = [(s.kind, s.shape) for s in stmts]
-        assert ("replicate", shape) in kinds
-        assert ("reduce", Shape(1)) in kinds
-        assert ("gather", Shape(1)) in kinds
-        alias_stmt = stmts[-1]
-        assert alias_stmt.kind == "alias"
-        assert alias_stmt.specifier == "AddWithCarry_64"
-        assert alias_stmt.outputs_types == [64, 4]
+        assert (StmtKind.BROADCAST, shape) in kinds
+        assert (StmtKind.FOLD_OP, Shape(1)) in kinds
+        assert (StmtKind.GATHER, Shape(1)) in kinds
+        snippet_stmt = stmts[-1]
+        assert snippet_stmt.kind == StmtKind.SNIPPET
+        assert snippet_stmt.specifier == "AddWithCarry_64"
+        assert snippet_stmt.outputs_types == [64, 4]
+
+    def test_vector_statements(self):
+        seq = SeqBuilder()
+        shape = Shape(8)
+        idx = seq.index(4, 8, shape)
+        assert idx.width == 8
+        one = seq.const(1, 8)
+        wide = seq.extend_zero_vec(one, shape)
+        ones = seq.extend_ones_vec(one, shape)
+        first = seq.extract_first(wide, Shape(4))
+        assert first.width == 8
+        base = seq.const(0, 8)
+        updates = seq.const(9, 8)
+        iv = seq.index(1, 8, shape)
+        enabled = seq.broadcast(seq.const(1, 1), shape)
+        inserted = seq.cvi(base, enabled, updates, iv, shape)
+        assert inserted.width == 8
+        stmts = seq.build().stmts
+        kinds = [(s.kind, s.shape) for s in stmts]
+        assert (StmtKind.INDEX, shape) in kinds
+        assert (StmtKind.EXTEND_ZERO, shape) in kinds
+        assert (StmtKind.EXTEND_ONES, shape) in kinds
+        assert (StmtKind.EXTRACT_FIRST, Shape(4)) in kinds
+        assert (StmtKind.CVI, shape) in kinds
+
+    def test_scan(self):
+        seq = SeqBuilder()
+        shape = Shape(8)
+        acc = seq.const(0, 8)
+        vec = seq.index(2, 8, shape)
+        outs = seq.scan(Add(8), [acc], [vec], shape)
+        assert len(outs) == 0
+        stmts = seq.build().stmts
+        scan_stmt = stmts[-1]
+        assert scan_stmt.kind == StmtKind.SCAN_OP
+        assert scan_stmt.specifier == "add_8"
+        assert scan_stmt.inputs == [acc.name, vec.name]
+
+    def test_op_g(self):
+        seq = SeqBuilder()
+        a = seq.const(3, 8)
+        b = seq.const(5, 8)
+        r = seq.op_g("add", [a, b], 8)
+        assert r.width == 8
+        outs = seq.op_g_multi("select", [seq.const(1, 1), a, b], [8])
+        assert outs[0].width == 8
+        stmts = seq.build().stmts
+        assert stmts[2].kind == StmtKind.OP_G and stmts[2].specifier == "add"
+        assert stmts[-1].kind == StmtKind.OP_G and stmts[-1].specifier == "select"
+
+    def test_pc_statements(self):
+        seq = SeqBuilder()
+        cond = seq.const(1, 1)
+        fallback = seq.const(0, 32)
+        pc = seq.cond_pc_read(cond, fallback)
+        assert pc.width == 32
+        seq.cond_pc_write(cond, pc)
+        stmts = seq.build().stmts
+        assert stmts[-2].kind == StmtKind.COND_PC_READ
+        assert stmts[-2].inputs == [cond.name, fallback.name]
+        assert stmts[-1].kind == StmtKind.COND_PC_WRITE
+        assert stmts[-1].inputs == [cond.name, pc.name]
+
+    def test_formatter_statements(self):
+        seq = SeqBuilder()
+        table = TableStr("reg_names", [], ["x0", "x1"])
+        seq.string("x")
+        seq.whitespace()
+        seq.dyn_string("mnemonic")
+        idx = seq.const(1, 8)
+        seq.table_str(table, idx)
+        v = seq.const(-5, 32)
+        seq.format_dec(v)
+        stmts = seq.build().stmts
+        kinds = [s.kind for s in stmts]
+        assert kinds == [StmtKind.STRING, StmtKind.WHITESPACE, StmtKind.DYN_STRING,
+                         StmtKind.CONST, StmtKind.TABLE_STR, StmtKind.CONST, StmtKind.FORMAT]
+        assert stmts[0].specifier == "x"
+        assert stmts[1].specifier == "_"
+        assert stmts[2].specifier == "mnemonic"
+        assert stmts[4].specifier == "reg_names"
+        assert stmts[6].specifier == "dec"
 
     def test_cond_write(self):
         seq = SeqBuilder()
@@ -256,7 +342,7 @@ class TestSeqBuilder:
         seq.cond_write(rf, idx, cond, val)
         stmts = seq.build().stmts
         write = stmts[-1]
-        assert write.kind == "cond.write"
+        assert write.kind == StmtKind.COND_WRITE
         assert write.inputs == [cond.name, idx.name, val.name]
         assert write.specifier == "X"
 
@@ -354,7 +440,7 @@ class TestInstructionBuilder:
         instr = ib.build()
         assert instr.name == "ecall"
         assert instr.semantic == semantic.name
-        assert semantic.seq.stmts[0].kind == "env"
+        assert semantic.seq.stmts[0].kind == StmtKind.ENV
 
 
 class TestArchBuilder:
@@ -382,7 +468,7 @@ class TestArchBuilder:
 
 def test_stmt_kinds():
     from python.lira.ir_std import (
-        CondEnv,
+        StmtCondEnv,
         StmtConst,
         StmtDynConst,
         StmtEnv,
@@ -390,6 +476,7 @@ def test_stmt_kinds():
         StmtOp,
         StmtOutput,
         StmtRead,
+        StmtSnippet,
         StmtWrite,
         StmtKind,
     )
@@ -401,8 +488,9 @@ def test_stmt_kinds():
     assert StmtRead.kind is StmtKind.READ
     assert StmtWrite.kind is StmtKind.WRITE
     assert StmtEnv.kind is StmtKind.ENV
-    assert CondEnv.kind is StmtKind.COND_ENV
+    assert StmtCondEnv.kind is StmtKind.COND_ENV
     assert StmtDynConst.kind is StmtKind.DYN_CONST
+    assert StmtSnippet.kind is StmtKind.SNIPPET
 
     for member in StmtKind:
         assert member == member.value
