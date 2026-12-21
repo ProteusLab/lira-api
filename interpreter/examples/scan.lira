@@ -8,4 +8,5 @@
 = debug.print dec scalar
 3 8 vector = debug.scan dec
 3 = debug.print dec vector
-= output 0 scalar vector
+= output 0 scalar
+= output 1 vector

@@ -1,6 +1,9 @@
 # PYTHONPATH=python:interpreter/src python3 -m lira_interp run interpreter/examples/square.lira --inputs 8:12
 # output[0] = [144]
+# output[1] = [24]
 
 8 x = input 0
 8 squared = op.g mul x x
+8 double = op.g add x x
 = output 0 squared
+= output 1 double
