@@ -59,15 +59,14 @@ Pseudocode: `values[output] = ctx.input(id)`
 
 Kind: `output`
 
-Specifier: id with which to mark values
+Specifier: id with which to mark the value
 
-Semantic: marks values so context can retrieve them after execution
-- multiple output statements are allowed: each marks its values with the given id
+Semantic: marks the value so context can retrieve it after execution
+- multiple output statements are allowed: each marks a single value with the given id
 - ids must be unique and contiguous from 0
 - results are returned ordered by id
-- a statement may mark several values at once - all of them get the same id and are expanded in place
 
-Pseudocode: `ctx.set_output(id, value)` for each marked value
+Pseudocode: `ctx.set_output(id, value)`
 
 ### Read
 
