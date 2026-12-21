@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use anyhow::Context;
 
 use crate::*;
@@ -160,7 +162,7 @@ impl Statement {
                 })?
             };
         }
-        Ok(match self.kind {
+        Ok(match StmtKind::from_str(&self.kind)? {
             StmtKind::Index => {
                 anyhow::ensure!(self.inputs.is_empty());
                 let stride = self.specifier.parse()?;

@@ -2,7 +2,7 @@ use std::ops::Deref;
 use std::str::FromStr;
 
 use ahash::AHashMap;
-use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct Shape {
@@ -135,25 +135,12 @@ impl std::fmt::Display for StmtKind {
     }
 }
 
-impl Serialize for StmtKind {
-    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(self.as_str())
-    }
-}
-
-impl<'de> Deserialize<'de> for StmtKind {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let s = String::deserialize(deserializer)?;
-        s.parse().map_err(serde::de::Error::custom)
-    }
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Statement {
     pub shape: Shape,
     pub outputs: Vec<String>,
     pub outputs_types: Vec<usize>,
-    pub kind: StmtKind,
+    pub kind: String,
     pub specifier: String,
     pub inputs: Vec<String>,
 }
