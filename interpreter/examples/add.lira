@@ -4,4 +4,4 @@
 8 a = input 0
 8 b = input 1
 8 sum = op.g add a b
-= output _ sum
+= output 0 sum

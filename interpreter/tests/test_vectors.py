@@ -25,7 +25,7 @@ def sequence(inputs, body, outputs):
         *[stmt("input", str(i), outputs=[(name, width)], shape=lanes)
           for i, (name, width, lanes) in enumerate(inputs)],
         *body,
-        stmt("output", "_", outputs),
+        stmt("output", "0", outputs),
     ])
 
 

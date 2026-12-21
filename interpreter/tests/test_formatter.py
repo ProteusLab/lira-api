@@ -81,16 +81,16 @@ class FormatterIntegration(unittest.TestCase):
         alternatives = replace(instruction, syntaxes=[alias, *instruction.syntaxes])
         format_instruction(context, alternatives, state, inputs)
         self.assertEqual(state.output_string, "alias x3, x5, x7")
-        snippets["false"] = ir_ser_txt.deserialize_statement_seq("1 no = const 0\n= output _ no\n")
+        snippets["false"] = ir_ser_txt.deserialize_statement_seq("1 no = const 0\n= output 0 no\n")
         fallback = replace(instruction, syntaxes=[replace(alias, condition="false"), *instruction.syntaxes])
         fallback_context = replace(context, snippets=snippets)
         format_instruction(fallback_context, fallback, state, inputs)
         self.assertEqual(state.output_string, "add x3, x5, x7")
         cases = [
-            ("syntax_cond_true", "1 matches = const 0\n= output _ matches\n", "no matching syntax"),
-            ("syntax_cond_true", "8 matches = const 1\n= output _ matches\n", "signature mismatch"),
-            ("syntax_cond_true", "1 matches = const 1\n= output _ matches matches\n", "signature mismatch"),
-            ("syntax_rd_rs1_rs2", "32 value = const 1\n= output _ value\n", "zero outputs"),
+            ("syntax_cond_true", "1 matches = const 0\n= output 0 matches\n", "no matching syntax"),
+            ("syntax_cond_true", "8 matches = const 1\n= output 0 matches\n", "signature mismatch"),
+            ("syntax_cond_true", "1 matches = const 1\n= output 0 matches matches\n", "signature mismatch"),
+            ("syntax_rd_rs1_rs2", "32 value = const 1\n= output 0 value\n", "zero outputs"),
         ]
         for name, source, error in cases:
             with self.subTest(name=name, source=source):

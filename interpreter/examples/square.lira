@@ -3,4 +3,4 @@
 
 8 x = input 0
 8 squared = op.g mul x x
-= output _ squared
+= output 0 squared
