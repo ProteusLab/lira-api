@@ -59,11 +59,15 @@ Pseudocode: `values[output] = ctx.input(id)`
 
 Kind: `output`
 
-Specifier: id with which to mark value
+Specifier: id with which to mark values
 
-Semantic: marks value so context can retrieve it after execution
+Semantic: marks values so context can retrieve them after execution
+- multiple output statements are allowed: each marks its values with the given id
+- ids must be unique and contiguous from 0
+- results are returned ordered by id
+- a statement may mark several values at once - all of them get the same id and are expanded in place
 
-Pseudocode: `ctx.set_output(id, value)`
+Pseudocode: `ctx.set_output(id, value)` for each marked value
 
 ### Read
 
@@ -84,6 +88,18 @@ Specifier: name of `RegisterFile`
 Semantic: write value to (full) register from specified `rf` at given index
 
 Pseudocode: `ctx.{rf}.write<shape>(rsi, value)`
+
+### Conditional Write
+
+Kind: `cond.write`
+
+Specifier: name of `RegisterFile`
+
+Semantic: conditionally write value to register at given index - lane-wise masked write
+- inputs: condition, rsi, value
+- condition width is 1
+
+Pseudocode: `ctx.{rf}.write<shape>(rsi, value, mask=cond)`
 
 ### Operation
 
@@ -107,6 +123,16 @@ for i in stmt.shape
     for j, output_name in stmt.outputs
         values[output_name][i] = r[j]
 ```
+
+### Native Operation
+
+Kind: `op.g`
+
+Specifier: name of the native operation
+
+Semantic: like `op`, but the operation is resolved from the fixed set of native operations
+
+Pseudocode: same as `op`, with `op` from the native set
 
 ### Environment Function Call
 
@@ -133,11 +159,12 @@ Note: usually it should be possible to process environments in parallel
 
 ### Conditional Environment Function Call
 
-Kind: `cond_env`
+Kind: `cond.env`
 
 Specifier: name of `EnvironmentFunction`
 
 Semantic: for each lane (in order) conditionally call environment function on given inputs or return default value
+- inputs: condition, on_false (one per output), inputs to the environment function
 - this is one of two key concepts to understand about LIRA:
   - there's no control flow, including conditional blocks, but there are (is, but can be more) statements, that have built-in conditional semantic
   - that's different, that's as good as it can be for formal analysis
@@ -168,16 +195,27 @@ Semantic: create constant, implicitly replicates value
 
 Pseudocode: `values[output] = [value for _ in shape]`
 
+### Dynamic Constant
+
+Kind: `dyn_const`
+
+Specifier: name of value to bind
+
+Semantic: get value from context
+- intendent usage: architecture-defined kinda dynamic part of architecture e.g. length of vector registers
+- literal usage: can get arbitrary context-defined value e.g. base for instraction encoding
+
+Pseudocode: `values[output] = ctx.get_dyn_const(name)`
+
 ### Index
 
 Kind: `index`
 
-Specifier: unused, should be `_`
+Specifier: stride (non-negative integer)
 
 Semantic: create specific constant, necessary for sensible `Permutation`
 
-Pseudocode: `values[output] = [i for i in shape]`
-- produces constant `[0, 1, 2, ...]`
+Pseudocode: `values[output] = [i * stride for i in shape]`
 
 ### Gather
 
@@ -195,13 +233,118 @@ for i in stmt.shape
     values[output][i] = r
 ```
 
+### Broadcast
+
+Kind: `broadcast`
+
+Specifier: unused, should be `_`
+
+Semantic: replicate scalar value to the statement shape
+- input must be scalar (shape 1)
+- input width must equal output width
+
+Pseudocode: `values[output] = [value for _ in shape]`
+
+### Extract First
+
+Kind: `extract_first`
+
+Specifier: unused, should be `_`
+
+Semantic: take first lanes of a vector
+- input shape must be at least statement shape
+- input width must equal output width
+
+Pseudocode: `values[output] = value[:shape]`
+
+### Extend with Zeros
+
+Kind: `extend_zero`
+
+Specifier: unused, should be `_`
+
+Semantic: extend vector with all-zero bitvectors
+- input shape must be at most statement shape
+- input width must equal output width
+
+Pseudocode: `values[output] = value ++ [0 for _ in range(shape - value.shape)]`
+
+### Extend with Ones
+
+Kind: `extend_ones`
+
+Specifier: unused, should be `_`
+
+Semantic: extend vector with all-one bitvectors
+- input shape must be at most statement shape
+- input width must equal output width
+
+Pseudocode: `values[output] = value ++ [~0 for _ in range(shape - value.shape)]`
+
+### Conditional Vector Insert
+
+Kind: `cvi`
+
+Specifier: unused, should be `_`
+
+Semantic: conditionally insert values into a base vector at given indices
+- inputs: base, condition, value, index
+- condition width is 1
+- condition, value and index have the same shape
+- base type equals output type
+
+Pseudocode:
+```
+for i in stmt.shape
+    if condition[i]
+        values[output][index[i]] = value[i]
+    else
+        values[output][i] = base[i]
+```
+
 ### Fold
+
+Kind: `fold.op`
+
+Specifier: name of `Operation`
+
+Semantic: repeatedly apply operation to a state and slices of the input vectors, return the final state
+- the first inputs are the initial state, one per statement output (`state_dim = number of statement outputs`)
+- state lanes must divide vector lanes
+- operation outputs that correspond to the state must match state widths
+
+Pseudocode:
+```
+assert state lanes divide vector lanes
+state = inputs[:state_dim]
+for step in range(vector lanes / state lanes)
+    state = op(state, vectors[step])
+values[output] = state
+```
 
 ### Scan
 
-### Alias
+Kind: `scan.op`
 
-Kind: `alias`
+Specifier: name of `Operation`
+
+Semantic: like fold, but also emit the remaining operation outputs at each step
+- `state_dim = number of operation outputs - number of statement outputs`
+- emitted outputs are `op.outputs[state_dim:]`, one per vector lane
+
+Pseudocode:
+```
+assert state lanes divide vector lanes
+state = inputs[:state_dim]
+for step in range(vector lanes / state lanes)
+    r = op(state, vectors[step])
+    state = r[:state_dim]
+    values[outputs[.]][step] = r[state_dim:]
+```
+
+### Snippet
+
+Kind: `snippet`
 
 Specifier: snippet name
 
@@ -215,28 +358,122 @@ for i, output in stmt.outputs
     values[output] = ctx_.get_output(i)
 ```
 
-## Standard Aliases
+### System Register Read
 
-### Replicate
+Kind: `sys_reg.read`
 
-Gather with value-scalar, index-const0, default-dummy
+Specifier: `REG` or `REG.field`
 
-### Reduce
+Semantic: read full system register or its field
 
-Fold with assertion op is commutative-associative
+Pseudocode: `values[output] = ctx.{sr}.read(field)`
 
-### Dynamic Constant
+### Conditional System Register Read
 
-Kind: `dyn_const`
+Kind: `cond.sys_reg.read`
+
+Specifier: `REG` or `REG.field`
+
+Semantic: if condition holds - read system register (field), else return fallback
+- inputs: condition, fallback
+
+Pseudocode: `values[output] = ctx.{sr}.read(field) if cond else fallback`
+
+### System Register Write
+
+Kind: `sys_reg.write`
+
+Specifier: `REG` or `REG.field`
+
+Semantic: write value to system register or its field
+- inputs: value
+
+Pseudocode: `ctx.{sr}.write(field, value)`
+
+### Conditional System Register Write
+
+Kind: `cond.sys_reg.write`
+
+Specifier: `REG` or `REG.field`
+
+Semantic: conditionally write value to system register or its field
+- inputs: condition, value
+
+Pseudocode: `if cond: ctx.{sr}.write(field, value)`
+
+### Conditional PC Read
+
+Kind: `cond.pc.read`
+
+Specifier: unused, should be `_`
+
+Semantic: if condition holds - read PC, else return fallback
+- inputs: condition, fallback
+- scalar only, width equals PC width
+
+Pseudocode: `values[output] = ctx.pc.read() if cond else fallback`
+
+### Conditional PC Write
+
+Kind: `cond.pc.write`
+
+Specifier: unused, should be `_`
+
+Semantic: conditionally write PC
+- inputs: condition, value
+- scalar only, width equals PC width
+
+Pseudocode: `if cond: ctx.pc.write(value)`
+
+### String
+
+Kind: `string`
+
+Specifier: text
+
+Semantic: append literal text to the output string
+
+Pseudocode: `ctx.output_string += specifier`
+
+### Whitespace
+
+Kind: `whitespace`
+
+Specifier: unused, should be `_`
+
+Semantic: append a space to the output string
+
+Pseudocode: `ctx.output_string += ' '`
+
+### Dynamic String
+
+Kind: `dyn_string`
 
 Specifier: name of value to bind
 
-Semantic: get value from context
-- intendent usage: architecture-defined kinda dynamic part of architecture e.g. length of vector registers
-- literal usage: can get arbitrary context-defined value e.g. base for instraction encoding
+Semantic: append context-defined string to the output string
 
-Pseudocode: `values[output] = ctx.get_dyn_const(name)`
+Pseudocode: `ctx.output_string += ctx.get_dyn_string(name)`
 
-Implementation: `fold(+, 1xV)`
+### Table String
 
-## Extra statements
+Kind: `table_str`
+
+Specifier: name of string table
+
+Semantic: append table value at given index to the output string
+- inputs: index
+
+Pseudocode: `ctx.output_string += ctx.{table}[index]`
+
+### Format
+
+Kind: `format`
+
+Specifier: format name, `dec` is the only supported one
+
+Semantic: print value in the given format to the output string
+- inputs: value
+- prints as signed decimal
+
+Pseudocode: `ctx.output_string += str(signed(value))`
