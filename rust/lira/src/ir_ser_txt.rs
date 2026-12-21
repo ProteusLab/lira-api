@@ -55,7 +55,7 @@ impl Statement {
             right.len() >= 2,
             "expected statement kind and specifier after '='"
         );
-        let kind = right[0].to_string();
+        let kind = right[0].parse()?;
         let specifier = right[1].to_string();
         let inputs = right[2..].iter().map(|s| s.to_string()).collect();
 
@@ -111,7 +111,7 @@ fn empty_sequence() {
 
 #[test]
 fn deserialize_complex_statement() {
-    let stmt_txt = "8 5 x 6 y = add v1 a b c";
+    let stmt_txt = "8 5 x 6 y = op.g add v1 a b c";
     let stmt_ir = Statement::parse(stmt_txt).unwrap();
     let stmt_txt2 = stmt_ir.to_string();
     assert_eq!(stmt_txt, stmt_txt2);

@@ -1,7 +1,8 @@
 use std::ops::Deref;
+use std::str::FromStr;
 
 use ahash::AHashMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq, Hash)]
 pub struct Shape {
@@ -11,12 +12,148 @@ pub struct Shape {
 #[cfg(feature = "lira_egglog")]
 impl egglog_core_relations::BaseValue for Shape {}
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum StmtKind {
+    Input,
+    Output,
+    Const,
+    DynConst,
+    Op,
+    OpG,
+    FoldOp,
+    ScanOp,
+    Env,
+    CondEnv,
+    Snippet,
+    Index,
+    Broadcast,
+    ExtractFirst,
+    ExtendZero,
+    ExtendOnes,
+    Gather,
+    Cvi,
+    Read,
+    Write,
+    CondWrite,
+    SysRegRead,
+    CondSysRegRead,
+    SysRegWrite,
+    CondSysRegWrite,
+    CondPCRead,
+    CondPCWrite,
+    String,
+    Whitespace,
+    DynString,
+    TableStr,
+    Format,
+}
+
+impl StmtKind {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            StmtKind::Input => "input",
+            StmtKind::Output => "output",
+            StmtKind::Const => "const",
+            StmtKind::DynConst => "dyn_const",
+            StmtKind::Op => "op",
+            StmtKind::OpG => "op.g",
+            StmtKind::FoldOp => "fold.op",
+            StmtKind::ScanOp => "scan.op",
+            StmtKind::Env => "env",
+            StmtKind::CondEnv => "cond.env",
+            StmtKind::Snippet => "snippet",
+            StmtKind::Index => "index",
+            StmtKind::Broadcast => "broadcast",
+            StmtKind::ExtractFirst => "extract_first",
+            StmtKind::ExtendZero => "extend_zero",
+            StmtKind::ExtendOnes => "extend_ones",
+            StmtKind::Gather => "gather",
+            StmtKind::Cvi => "cvi",
+            StmtKind::Read => "read",
+            StmtKind::Write => "write",
+            StmtKind::CondWrite => "cond.write",
+            StmtKind::SysRegRead => "sys_reg.read",
+            StmtKind::CondSysRegRead => "cond.sys_reg.read",
+            StmtKind::SysRegWrite => "sys_reg.write",
+            StmtKind::CondSysRegWrite => "cond.sys_reg.write",
+            StmtKind::CondPCRead => "cond.pc.read",
+            StmtKind::CondPCWrite => "cond.pc.write",
+            StmtKind::String => "string",
+            StmtKind::Whitespace => "whitespace",
+            StmtKind::DynString => "dyn_string",
+            StmtKind::TableStr => "table_str",
+            StmtKind::Format => "format",
+        }
+    }
+}
+
+impl FromStr for StmtKind {
+    type Err = anyhow::Error;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Ok(match s {
+            "input" => StmtKind::Input,
+            "output" => StmtKind::Output,
+            "const" => StmtKind::Const,
+            "dyn_const" => StmtKind::DynConst,
+            "op" => StmtKind::Op,
+            "op.g" => StmtKind::OpG,
+            "fold.op" => StmtKind::FoldOp,
+            "scan.op" => StmtKind::ScanOp,
+            "env" => StmtKind::Env,
+            "cond.env" => StmtKind::CondEnv,
+            "snippet" => StmtKind::Snippet,
+            "index" => StmtKind::Index,
+            "broadcast" => StmtKind::Broadcast,
+            "extract_first" => StmtKind::ExtractFirst,
+            "extend_zero" => StmtKind::ExtendZero,
+            "extend_ones" => StmtKind::ExtendOnes,
+            "gather" => StmtKind::Gather,
+            "cvi" => StmtKind::Cvi,
+            "read" => StmtKind::Read,
+            "write" => StmtKind::Write,
+            "cond.write" => StmtKind::CondWrite,
+            "sys_reg.read" => StmtKind::SysRegRead,
+            "cond.sys_reg.read" => StmtKind::CondSysRegRead,
+            "sys_reg.write" => StmtKind::SysRegWrite,
+            "cond.sys_reg.write" => StmtKind::CondSysRegWrite,
+            "cond.pc.read" => StmtKind::CondPCRead,
+            "cond.pc.write" => StmtKind::CondPCWrite,
+            "string" => StmtKind::String,
+            "whitespace" => StmtKind::Whitespace,
+            "dyn_string" => StmtKind::DynString,
+            "table_str" => StmtKind::TableStr,
+            "format" => StmtKind::Format,
+            other => anyhow::bail!("unknown statement kind: {}", other),
+        })
+    }
+}
+
+impl std::fmt::Display for StmtKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl Serialize for StmtKind {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for StmtKind {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let s = String::deserialize(deserializer)?;
+        s.parse().map_err(serde::de::Error::custom)
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Statement {
     pub shape: Shape,
     pub outputs: Vec<String>,
     pub outputs_types: Vec<usize>,
-    pub kind: String,
+    pub kind: StmtKind,
     pub specifier: String,
     pub inputs: Vec<String>,
 }
