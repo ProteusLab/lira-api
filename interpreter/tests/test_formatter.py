@@ -89,7 +89,7 @@ class FormatterIntegration(unittest.TestCase):
         cases = [
             ("syntax_cond_true", "1 matches = const 0\n= output 0 matches\n", "no matching syntax"),
             ("syntax_cond_true", "8 matches = const 1\n= output 0 matches\n", "signature mismatch"),
-            ("syntax_cond_true", "1 matches = const 1\n= output 0 matches matches\n", "signature mismatch"),
+            ("syntax_cond_true", "1 matches = const 1\n= output 0 matches\n= output 1 matches\n", "signature mismatch"),
             ("syntax_rd_rs1_rs2", "32 value = const 1\n= output 0 value\n", "zero outputs"),
         ]
         for name, source, error in cases:

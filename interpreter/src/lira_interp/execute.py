@@ -25,13 +25,13 @@ def execute(context: Context, state: State, stmts: ir.StatementSeq,
                     raise ValueError("input slot must be nonnegative")
                 results = [inputs[slot]]
             else:
-                signature.require_counts(len(arguments), 0)
+                signature.require_counts(1, 0)
                 slot = int(raw.specifier, 10)
                 if slot < 0:
                     raise ValueError("output id must be nonnegative")
                 if slot in outputs:
                     raise ValueError("duplicate output id")
-                outputs[slot] = arguments
+                outputs[slot] = arguments[0]
                 results = []
             signature.check_outputs(results)
         else:
@@ -45,4 +45,4 @@ def execute(context: Context, state: State, stmts: ir.StatementSeq,
     ids = sorted(outputs)
     if ids != list(range(len(ids))):
         raise ValueError("output ids must be contiguous from 0")
-    return [value for slot in ids for value in outputs[slot]]
+    return [outputs[slot] for slot in ids]

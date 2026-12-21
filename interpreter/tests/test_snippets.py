@@ -29,7 +29,7 @@ class SnippetIntegration(unittest.TestCase):
             stmt("const", "-1", outs=[("a", 8)]),
             stmt("dyn_const", "N", outs=[("b", 8)]),
             stmt("snippet", "body", ["a", "b"], [("r", 8)]),
-            stmt("output", "0", ["r", "b"]),
+            stmt("output", "0", ["r"]), stmt("output", "1", ["b"]),
         ])
         state = State()
         state.counter = 0
@@ -52,10 +52,9 @@ class SnippetIntegration(unittest.TestCase):
     def test_output_list_order_and_single_declaration(self):
         outputs = execute(Context({}), State(), ir.StatementSeq([
             stmt("input", "0", outs=[("value", 8)]), stmt("const", "9", outs=[("other", 8)]),
-            stmt("output", "0", ["other", "value", "other"]),
+            stmt("output", "0", ["other"]), stmt("output", "1", ["value"]), stmt("output", "2", ["other"]),
         ]), [Value(8, (BV(8, 7),))])
         self.assertEqual(outputs, [Value(8, (BV(8, 9),)), Value(8, (BV(8, 7),)), Value(8, (BV(8, 9),))])
-        self.assertEqual(execute(Context({}), State(), ir.StatementSeq([stmt("output", "0")])), [])
 
     def test_multiple_outputs_by_id(self):
         outputs = execute(Context({}), State(), ir.StatementSeq([
@@ -66,11 +65,20 @@ class SnippetIntegration(unittest.TestCase):
 
     def test_output_errors(self):
         with self.assertRaises(ValueError):
-            execute(Context({}), State(), ir.StatementSeq([stmt("output", "0"), stmt("output", "0")]))
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "0", ["a"]), stmt("output", "0", ["a"]),
+            ]))
         with self.assertRaises(ValueError):
-            execute(Context({}), State(), ir.StatementSeq([stmt("output", "0"), stmt("output", "2")]))
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "0", ["a"]), stmt("output", "2", ["a"]),
+            ]))
         with self.assertRaises(ValueError):
-            execute(Context({}), State(), ir.StatementSeq([stmt("output", "-1")]))
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "-1", ["a"]),
+            ]))
 
 
 if __name__ == "__main__":

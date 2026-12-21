@@ -49,7 +49,8 @@ assert not hasattr(interpreter, "prepare")
 3 = debug.print dec sum
 1 8 scalar = input 2
 1 = debug.print dec scalar
-1 = output 0 sum scalar
+1 = output 0 sum
+1 = output 1 scalar
 """, encoding="utf-8")
             arguments = ("-m", "lira_interp", "run", str(program), "--inputs",
                          "8:[1, 2, 0xff]", "8:[3,4,0]", "8:0xfe",
@@ -97,7 +98,8 @@ assert not hasattr(interpreter, "prepare")
 1 = debug.print dec scalar
 3 8 vector = debug.scan dec
 3 = debug.print dec vector
-1 = output 0 scalar vector
+1 = output 0 scalar
+1 = output 1 vector
 """, encoding="utf-8")
             command = ("-m", "lira_interp", "run", str(program))
             result = self.run_python(*command, stdin="-128\n[0, 127, -1]\n")
