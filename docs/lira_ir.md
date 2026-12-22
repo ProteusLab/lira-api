@@ -49,7 +49,7 @@ function execute(seq, ctx)
 
 Kind: `input`
 
-Reference: [execute.py](../interpreter/src/lira_interp/execute.py)
+Reference: [execute.py](../interpreter/src/lira_interp/execute.py#execute.py#L21)
 
 Specifier: decimal id (non-negative) of context-defined input to bind to value
 
@@ -61,7 +61,7 @@ Pseudocode: `values[output] = ctx.input(id)`
 
 Kind: `output`
 
-Reference: [execute.py](../interpreter/src/lira_interp/execute.py)
+Reference: [execute.py](../interpreter/src/lira_interp/execute.py#execute.py#L27)
 
 Specifier: non-negative id with which to mark the value
 
@@ -77,7 +77,7 @@ Pseudocode: `ctx.set_output(id, value)`
 
 Kind: `read`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L102)
 
 Specifier: name of `RegisterFile`
 
@@ -89,7 +89,7 @@ Pseudocode: `values[output] = ctx.{rf}.read<shape>(rsi)`
 
 Kind: `write`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L114)
 
 Specifier: name of `RegisterFile`
 
@@ -101,7 +101,7 @@ Pseudocode: `ctx.{rf}.write<shape>(rsi, value)`
 
 Kind: `cond.write`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L127)
 
 Specifier: name of `RegisterFile`
 
@@ -115,7 +115,7 @@ Pseudocode: `ctx.{rf}.write<shape>(rsi, value, mask=cond)`
 
 Kind: `op`
 
-Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py)
+Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py#op.py#L58)
 
 Specifier: name of `Operation`
 
@@ -140,7 +140,7 @@ for i in stmt.shape
 
 Kind: `op.g`
 
-Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py)
+Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py#op.py#L71)
 
 Specifier: name of the native operation
 
@@ -152,7 +152,7 @@ Pseudocode: same as `op`, with `op` from the native set
 
 Kind: `env`
 
-Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py)
+Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py#env.py#L35)
 
 Specifier: name of `EnvironmentFunction`
 
@@ -177,7 +177,7 @@ Note: usually it should be possible to process environments in parallel
 
 Kind: `cond.env`
 
-Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py)
+Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py#env.py#L46)
 
 Specifier: name of `EnvironmentFunction`
 
@@ -207,7 +207,7 @@ for i in stmt.shape
 
 Kind: `const`
 
-Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py)
+Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py#constants.py#L17)
 
 Specifier: integer literal (decimal, `0x`/`0b` prefixes and a leading `-` are supported); the value is masked to the output width
 
@@ -219,7 +219,7 @@ Pseudocode: `values[output] = [value for _ in shape]`
 
 Kind: `dyn_const`
 
-Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py)
+Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py#constants.py#L29)
 
 Specifier: name of value to bind
 
@@ -233,7 +233,7 @@ Pseudocode: `values[output] = ctx.get_dyn_const(name)`
 
 Kind: `index`
 
-Reference: [statements/vectors/index.py](../interpreter/src/lira_interp/statements/vectors/index.py)
+Reference: [statements/vectors/index.py](../interpreter/src/lira_interp/statements/vectors/index.py#index.py#L5)
 
 Specifier: stride (non-negative integer)
 
@@ -245,7 +245,7 @@ Pseudocode: `values[output] = [(i * stride) masked to width for i in shape]`
 
 Kind: `gather`
 
-Reference: [statements/vectors/gather.py](../interpreter/src/lira_interp/statements/vectors/gather.py)
+Reference: [statements/vectors/gather.py](../interpreter/src/lira_interp/statements/vectors/gather.py#gather.py#L5)
 
 Specifier: unused, should be `_`
 
@@ -268,7 +268,7 @@ for i in stmt.shape
 
 Kind: `broadcast`
 
-Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py#reshape.py#L13)
 
 Specifier: unused, should be `_`
 
@@ -282,7 +282,7 @@ Pseudocode: `values[output] = [value for _ in shape]`
 
 Kind: `extract_first`
 
-Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py#reshape.py#L25)
 
 Specifier: unused, should be `_`
 
@@ -296,7 +296,7 @@ Pseudocode: `values[output] = value[:shape]`
 
 Kind: `extend_zero`
 
-Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py#reshape.py#L47)
 
 Specifier: unused, should be `_`
 
@@ -310,7 +310,7 @@ Pseudocode: `values[output] = value ++ [0 for _ in range(shape - value.shape)]`
 
 Kind: `extend_ones`
 
-Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py#reshape.py#L54)
 
 Specifier: unused, should be `_`
 
@@ -324,7 +324,7 @@ Pseudocode: `values[output] = value ++ [~0 for _ in range(shape - value.shape)]`
 
 Kind: `cvi`
 
-Reference: [statements/vectors/cvi.py](../interpreter/src/lira_interp/statements/vectors/cvi.py)
+Reference: [statements/vectors/cvi.py](../interpreter/src/lira_interp/statements/vectors/cvi.py#cvi.py#L5)
 
 Specifier: unused, should be `_`
 
@@ -347,7 +347,7 @@ for i in stmt.shape
 
 Kind: `fold.op`
 
-Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py)
+Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py#scan_fold.py#L49)
 
 Specifier: name of `Operation`
 
@@ -369,7 +369,7 @@ values[output] = state
 
 Kind: `scan.op`
 
-Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py)
+Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py#scan_fold.py#L64)
 
 Specifier: name of `Operation`
 
@@ -391,7 +391,7 @@ for step in range(vector lanes / state lanes)
 
 Kind: `snippet`
 
-Reference: [statements/snippet.py](../interpreter/src/lira_interp/statements/snippet.py)
+Reference: [statements/snippet.py](../interpreter/src/lira_interp/statements/snippet.py#snippet.py#L15)
 
 Specifier: snippet name
 
@@ -408,7 +408,7 @@ values[stmt.outputs...] = execute(snippet.seq, ctx, state, stmt.inputs)
 
 Kind: `sys_reg.read`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L148)
 
 Specifier: `REG` or `REG.field`
 
@@ -420,7 +420,7 @@ Pseudocode: `values[output] = ctx.{sr}.read(field)`
 
 Kind: `cond.sys_reg.read`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L160)
 
 Specifier: `REG` or `REG.field`
 
@@ -433,7 +433,7 @@ Pseudocode: `values[output] = ctx.{sr}.read(field) if cond else fallback`
 
 Kind: `sys_reg.write`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L174)
 
 Specifier: `REG` or `REG.field`
 
@@ -446,7 +446,7 @@ Pseudocode: `ctx.{sr}.write(field, value)`
 
 Kind: `cond.sys_reg.write`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L187)
 
 Specifier: `REG` or `REG.field`
 
@@ -459,7 +459,7 @@ Pseudocode: `if cond: ctx.{sr}.write(field, value)`
 
 Kind: `cond.pc.read`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L202)
 
 Specifier: unused, should be `_`
 
@@ -473,7 +473,7 @@ Pseudocode: `values[output] = ctx.pc.read() if cond else fallback`
 
 Kind: `cond.pc.write`
 
-Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py#simulator.py#L218)
 
 Specifier: unused, should be `_`
 
@@ -487,7 +487,7 @@ Pseudocode: `if cond: ctx.pc.write(value)`
 
 Kind: `string`
 
-Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py#formatter.py#L44)
 
 Specifier: text
 
@@ -499,7 +499,7 @@ Pseudocode: `ctx.output_string += specifier`
 
 Kind: `whitespace`
 
-Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py#formatter.py#L55)
 
 Specifier: unused, should be `_`
 
@@ -511,7 +511,7 @@ Pseudocode: `ctx.output_string += ' '`
 
 Kind: `dyn_string`
 
-Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py#formatter.py#L68)
 
 Specifier: name of value to bind
 
@@ -523,7 +523,7 @@ Pseudocode: `ctx.output_string += ctx.get_dyn_string(name)`
 
 Kind: `table_str`
 
-Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py#formatter.py#L81)
 
 Specifier: name of string table
 
@@ -536,7 +536,7 @@ Pseudocode: `ctx.output_string += ctx.{table}[index]`
 
 Kind: `format`
 
-Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py#formatter.py#L94)
 
 Specifier: format name, `dec` is the only supported one
 
