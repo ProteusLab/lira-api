@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use anyhow::Context;
 
 use crate::*;
@@ -20,8 +22,18 @@ pub enum StmtSpecificStd<'a> {
         rsi: &'a str,
         value: &'a str,
     },
+    CondWrite {
+        rf: &'a RegisterFile,
+        cond: &'a str,
+        rsi: &'a str,
+        value: &'a str,
+    },
     Op {
         op: &'a Operation,
+        args: &'a [String],
+    },
+    OpG {
+        op: &'a str,
         args: &'a [String],
     },
     Env {
@@ -34,7 +46,25 @@ pub enum StmtSpecificStd<'a> {
         on_false: &'a [String],
         inputs: &'a [String],
     },
-    Index,
+    Snippet {
+        snippet: &'a Snippet,
+        args: &'a [String],
+    },
+    Index {
+        stride: usize,
+    },
+    Broadcast {
+        value: &'a str,
+    },
+    ExtractFirst {
+        value: &'a str,
+    },
+    ExtendZero {
+        value: &'a str,
+    },
+    ExtendOnes {
+        value: &'a str,
+    },
     Const {
         value: i32,
     },
@@ -46,6 +76,12 @@ pub enum StmtSpecificStd<'a> {
         index: &'a str,
         default: &'a str,
     },
+    Cvi {
+        base: &'a str,
+        condition: &'a str,
+        value: &'a str,
+        index: &'a str,
+    },
     Fold {
         op: &'a Operation,
         args: &'a [String],
@@ -54,10 +90,64 @@ pub enum StmtSpecificStd<'a> {
         op: &'a Operation,
         args: &'a [String],
     },
-    Alias {
-        semantic: &'a Snippet,
-        args: &'a [String],
+    SysRegRead {
+        sr: &'a SystemRegister,
+        field: Option<&'a str>,
     },
+    CondSysRegRead {
+        sr: &'a SystemRegister,
+        field: Option<&'a str>,
+        cond: &'a str,
+        fallback: &'a str,
+    },
+    SysRegWrite {
+        sr: &'a SystemRegister,
+        field: Option<&'a str>,
+        value: &'a str,
+    },
+    CondSysRegWrite {
+        sr: &'a SystemRegister,
+        field: Option<&'a str>,
+        cond: &'a str,
+        value: &'a str,
+    },
+    CondPCRead {
+        cond: &'a str,
+        fallback: &'a str,
+    },
+    CondPCWrite {
+        cond: &'a str,
+        value: &'a str,
+    },
+    String {
+        text: &'a str,
+    },
+    Whitespace,
+    DynString {
+        name: &'a str,
+    },
+    TableStr {
+        table: &'a TableStr,
+        index: &'a str,
+    },
+    Format {
+        value: &'a str,
+    },
+}
+
+fn parse_sys_reg<'a>(
+    idx: &'a ArchIndex<'a>,
+    spec: &'a str,
+) -> anyhow::Result<(&'a SystemRegister, Option<&'a str>)> {
+    let (name, field) = match spec.split_once('.') {
+        Some((name, field)) => (name, Some(field)),
+        None => (spec, None),
+    };
+    let sr = idx
+        .sr
+        .get(name)
+        .ok_or_else(|| anyhow::anyhow!("no system register {name}"))?;
+    Ok((sr, field))
 }
 
 impl Statement {
@@ -72,60 +162,77 @@ impl Statement {
                 })?
             };
         }
-        Ok(match self.kind.as_str() {
-            "index" => {
+        Ok(match StmtKind::from_str(&self.kind)? {
+            StmtKind::Index => {
                 anyhow::ensure!(self.inputs.is_empty());
-                StmtSpecificStd::Index
+                let stride = self.specifier.parse()?;
+                StmtSpecificStd::Index { stride }
             }
 
-            "const" => {
+            StmtKind::Const => {
                 anyhow::ensure!(self.inputs.is_empty());
                 let value = self.specifier.parse()?;
                 StmtSpecificStd::Const { value }
             }
-            "dyn_const" => {
+            StmtKind::DynConst => {
                 anyhow::ensure!(self.inputs.is_empty());
                 let name = &self.specifier;
                 StmtSpecificStd::DynConst { name }
             }
 
-            "input" => {
+            StmtKind::Input => {
                 anyhow::ensure!(self.inputs.is_empty());
                 let id = self.specifier.parse()?;
                 StmtSpecificStd::Input { id }
             }
-            "output" => {
+            StmtKind::Output => {
                 anyhow::ensure!(self.inputs.len() == 1);
                 let id = self.specifier.parse()?;
                 let value = &self.inputs[0];
                 StmtSpecificStd::Output { id, value }
             }
 
-            "read" => {
+            StmtKind::Read => {
                 anyhow::ensure!(self.inputs.len() == 1);
                 let rf = get!(rf);
                 let rsi = self.inputs[0].as_str();
                 StmtSpecificStd::Read { rf, rsi }
             }
-            "write" => {
+            StmtKind::Write => {
                 anyhow::ensure!(self.inputs.len() == 2);
                 let rf = get!(rf);
                 let rsi = &self.inputs[0];
                 let value = &self.inputs[1];
                 StmtSpecificStd::Write { rf, rsi, value }
             }
+            StmtKind::CondWrite => {
+                anyhow::ensure!(self.inputs.len() == 3);
+                let rf = get!(rf);
+                StmtSpecificStd::CondWrite {
+                    rf,
+                    cond: self.inputs[0].as_str(),
+                    rsi: self.inputs[1].as_str(),
+                    value: self.inputs[2].as_str(),
+                }
+            }
 
-            "op" => {
+            StmtKind::Op => {
                 let op = get!(op);
                 let args = &self.inputs[..];
                 StmtSpecificStd::Op { op, args }
             }
-            "env" => {
+            StmtKind::OpG => {
+                let op = self.specifier.as_str();
+                let args = &self.inputs[..];
+                StmtSpecificStd::OpG { op, args }
+            }
+
+            StmtKind::Env => {
                 let env = get!(env);
                 let args = &self.inputs[..];
                 StmtSpecificStd::Env { env, args }
             }
-            "cond_env" => {
+            StmtKind::CondEnv => {
                 let env = get!(env);
                 anyhow::ensure!(self.inputs.len() == 1 + env.outputs.len() + env.inputs.len());
                 anyhow::ensure!(self.outputs.len() == env.outputs.len());
@@ -139,7 +246,37 @@ impl Statement {
                     inputs,
                 }
             }
-            "gather" => {
+
+            StmtKind::Snippet => {
+                let snippet = get!(snippet);
+                let args = &self.inputs[..];
+                StmtSpecificStd::Snippet { snippet, args }
+            }
+            StmtKind::Broadcast => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                StmtSpecificStd::Broadcast {
+                    value: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::ExtractFirst => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                StmtSpecificStd::ExtractFirst {
+                    value: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::ExtendZero => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                StmtSpecificStd::ExtendZero {
+                    value: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::ExtendOnes => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                StmtSpecificStd::ExtendOnes {
+                    value: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::Gather => {
                 anyhow::ensure!(self.inputs.len() == 3);
                 let value = self.inputs[0].as_str();
                 let index = self.inputs[1].as_str();
@@ -150,23 +287,108 @@ impl Statement {
                     default,
                 }
             }
-            "fold" => {
+            StmtKind::Cvi => {
+                anyhow::ensure!(self.inputs.len() == 4);
+                StmtSpecificStd::Cvi {
+                    base: self.inputs[0].as_str(),
+                    condition: self.inputs[1].as_str(),
+                    value: self.inputs[2].as_str(),
+                    index: self.inputs[3].as_str(),
+                }
+            }
+
+            StmtKind::FoldOp => {
                 let op = get!(op);
                 let args = &self.inputs[..];
                 StmtSpecificStd::Fold { op, args }
             }
-            "scan" => {
+            StmtKind::ScanOp => {
                 let op = get!(op);
                 let args = &self.inputs[..];
                 StmtSpecificStd::Scan { op, args }
             }
-            "alias" => {
-                let semantic = get!(snippet);
-                let args = &self.inputs[..];
-                StmtSpecificStd::Alias { semantic, args }
+
+            StmtKind::SysRegRead => {
+                anyhow::ensure!(self.inputs.is_empty());
+                let (sr, field) = parse_sys_reg(idx, &self.specifier)?;
+                StmtSpecificStd::SysRegRead { sr, field }
+            }
+            StmtKind::CondSysRegRead => {
+                anyhow::ensure!(self.inputs.len() == 2);
+                let (sr, field) = parse_sys_reg(idx, &self.specifier)?;
+                StmtSpecificStd::CondSysRegRead {
+                    sr,
+                    field,
+                    cond: self.inputs[0].as_str(),
+                    fallback: self.inputs[1].as_str(),
+                }
+            }
+            StmtKind::SysRegWrite => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                let (sr, field) = parse_sys_reg(idx, &self.specifier)?;
+                StmtSpecificStd::SysRegWrite {
+                    sr,
+                    field,
+                    value: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::CondSysRegWrite => {
+                anyhow::ensure!(self.inputs.len() == 2);
+                let (sr, field) = parse_sys_reg(idx, &self.specifier)?;
+                StmtSpecificStd::CondSysRegWrite {
+                    sr,
+                    field,
+                    cond: self.inputs[0].as_str(),
+                    value: self.inputs[1].as_str(),
+                }
             }
 
-            other => anyhow::bail!("unknown statement kind: {}", other),
+            StmtKind::CondPCRead => {
+                anyhow::ensure!(self.inputs.len() == 2);
+                StmtSpecificStd::CondPCRead {
+                    cond: self.inputs[0].as_str(),
+                    fallback: self.inputs[1].as_str(),
+                }
+            }
+            StmtKind::CondPCWrite => {
+                anyhow::ensure!(self.inputs.len() == 2);
+                StmtSpecificStd::CondPCWrite {
+                    cond: self.inputs[0].as_str(),
+                    value: self.inputs[1].as_str(),
+                }
+            }
+
+            StmtKind::String => {
+                anyhow::ensure!(self.inputs.is_empty());
+                StmtSpecificStd::String {
+                    text: self.specifier.as_str(),
+                }
+            }
+            StmtKind::Whitespace => {
+                anyhow::ensure!(self.inputs.is_empty());
+                StmtSpecificStd::Whitespace
+            }
+            StmtKind::DynString => {
+                anyhow::ensure!(self.inputs.is_empty());
+                StmtSpecificStd::DynString {
+                    name: self.specifier.as_str(),
+                }
+            }
+            StmtKind::TableStr => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                let table = get!(tables_str);
+                StmtSpecificStd::TableStr {
+                    table,
+                    index: self.inputs[0].as_str(),
+                }
+            }
+            StmtKind::Format => {
+                anyhow::ensure!(self.inputs.len() == 1);
+                StmtSpecificStd::Format {
+                    value: self.inputs[0].as_str(),
+                }
+            }
+
         })
     }
 }
