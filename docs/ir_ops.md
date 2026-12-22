@@ -27,20 +27,20 @@ The `name` field follows the specific pattern.
 
 ## Unary
 
-`BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<n> -> BV<n>` - `<semantic_base>_<n>`
 
 | Operation | Description |
 |-----------|-------------|
 | `not`     | bitwise NOT |
 | `neg`     | two's complement negation |
-| `popcnt`  | population count (number of set bits) |
+| `cnt`     | population count (number of set bits) |
 | `ctz`     | count trailing zeros |
 | `clz`     | count leading zeros |
-| `reverse` | reverse bit order |
+| `rev`     | reverse bit order |
 
 ## Binary
 
-`BV<n> BV<n> -> BV<n>` – `<semnatic_base>_<n>`
+`BV<n> BV<n> -> BV<n>` – `<semantic_base>_<n>`
 
 | Operation | Description |
 |-----------|-------------|
@@ -60,11 +60,11 @@ The `name` field follows the specific pattern.
 
 ## Comparison
 
-`BV<n> BV<n> -> BV<1>` - `<semnatic_base>_<n>`
+`BV<n> BV<n> -> BV<1>` - `<semantic_base>_<n>`
 
 | Operation | Description |
 |-----------|-------------|
-| `eq`  | equality |x
+| `eq`  | equality |
 | `ne`  | not equal |
 | `slt` | signed less than |
 | `sle` | signed less or equal |
@@ -74,12 +74,14 @@ The `name` field follows the specific pattern.
 | `ule` | unsigned less or equal |
 | `ugt` | unsigned greater than |
 | `uge` | unsigned greater or equal |
-| `add_overflow` | signed addition overflow |
-| `sub_overflow` | signed subtraction overflow |
+| `add_s_overflow` | signed addition overflow |
+| `add_u_overflow` | unsigned addition overflow |
+| `sub_s_overflow` | signed subtraction overflow |
+| `sub_u_overflow` | unsigned subtraction overflow |
 
 ## Ternary
 
-`BV<n> BV<n> BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<n> BV<n> BV<n> -> BV<n>` - `<semantic_base>_<n>`
 
 | Operation | Description |
 |-----------|-------------|
@@ -88,7 +90,7 @@ The `name` field follows the specific pattern.
 
 ## Select
 
-`BV<1> BV<n> BV<n> -> BV<n>` - `<semnatic_base>_<n>`
+`BV<1> BV<n> BV<n> -> BV<n>` - `<semantic_base>_<n>`
 
 | Operation | Description |
 |-----------|-------------|
@@ -96,7 +98,7 @@ The `name` field follows the specific pattern.
 
 ## Cast
 
-`BV<in> -> BV<out>` - `<semnatic_base>_<in>_to_<out>`
+`BV<in> -> BV<out>` - `<semantic_base>_<in>_to_<out>`
 
 | Operation | Description |
 |-----------|-------------|
@@ -104,9 +106,27 @@ The `name` field follows the specific pattern.
 | `extend_sign`  | sign-extend (`out` > `in`) |
 | `extend_zero`  | zero-extend (`out` > `in`) |
 
-## Derivatives
+## Insert / Shifted OR
 
-Some compound operations are derived from the standard set and need semantic definitions in the LIRA architecture:
+`BV<n> BV<k> BV<n> -> BV<n>` - `<semantic_base>_<n>_<k>`, where `n` >= `k`
 
-- `extract(v, start, width)` = `extract_low(lsr(v, start), width)`
-- `concat(low, high)` = `orr(extend_zero(low, high_bits + low_bits), lsl(extend_zero(high, high_bits + low_bits), low_bits))`
+| Operation | Description |
+|-----------|-------------|
+| `insert`      | insert `BV<k>` into `BV<n>` at given position |
+| `orr_shifted` | insert `BV<k>` into zeroed `BV<n>` at given position |
+
+## Extract
+
+`BV<n> BV<n> -> BV<out>` - `<semantic_base>_<n>_to_<out>`, where `out` <= `n`
+
+| Operation | Description |
+|-----------|-------------|
+| `extract` | extract `BV<out>` from `BV<n>` at given position |
+
+## Concat
+
+`BV<a> BV<b> -> BV<a+b>` - `<semantic_base>_<a+b>_<a>_<b>`
+
+| Operation | Description |
+|-----------|-------------|
+| `concat_hi_lo` | concatenate two bit-vectors: `concat_hi_lo(hi, lo) = hi ++ lo` |
