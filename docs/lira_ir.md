@@ -18,14 +18,14 @@ No control flow - vector data types:
 - provides representation closer to actual hardware
 
 Statement:
-- is an action (defined by kind), that:
+- is an action (defined by ```kind```), that:
   - takes references to existing variables
     - and possibly opaque architecture state
   - returns (several) values
 - is independent from other statements in the same sequence
   - except for (mostly) explicit dataflow, as noted above
 
-Notes about statement:
+Notes:
 - constants must be defined with special statement: separation of responsibilities - other statements do not need to handle both references and constant values
 - there is a standard set of statements, but otherwise they can have any semantics
   - since they are independent, most algorithms can work even with unknown statements in a sequence
@@ -49,7 +49,9 @@ function execute(seq, ctx)
 
 Kind: `input`
 
-Specifier: id of context-defined input to bind to value
+Reference: [execute.py](../interpreter/src/lira_interp/execute.py)
+
+Specifier: decimal id (non-negative) of context-defined input to bind to value
 
 Semantic: binds "input value" from context
 
@@ -59,10 +61,13 @@ Pseudocode: `values[output] = ctx.input(id)`
 
 Kind: `output`
 
-Specifier: id with which to mark the value
+Reference: [execute.py](../interpreter/src/lira_interp/execute.py)
+
+Specifier: non-negative id with which to mark the value
 
 Semantic: marks the value so context can retrieve it after execution
-- multiple output statements are allowed: each marks a single value with the given id
+- each statement marks exactly one value with the given id
+- a sequence may contain several output statements
 - ids must be unique and contiguous from 0
 - results are returned ordered by id
 
@@ -71,6 +76,8 @@ Pseudocode: `ctx.set_output(id, value)`
 ### Read
 
 Kind: `read`
+
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
 
 Specifier: name of `RegisterFile`
 
@@ -82,6 +89,8 @@ Pseudocode: `values[output] = ctx.{rf}.read<shape>(rsi)`
 
 Kind: `write`
 
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+
 Specifier: name of `RegisterFile`
 
 Semantic: write value to (full) register from specified `rf` at given index
@@ -91,6 +100,8 @@ Pseudocode: `ctx.{rf}.write<shape>(rsi, value)`
 ### Conditional Write
 
 Kind: `cond.write`
+
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
 
 Specifier: name of `RegisterFile`
 
@@ -104,6 +115,8 @@ Pseudocode: `ctx.{rf}.write<shape>(rsi, value, mask=cond)`
 
 Kind: `op`
 
+Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py)
+
 Specifier: name of `Operation`
 
 Semantic: per lane evaluate operation on given inputs
@@ -116,7 +129,7 @@ assert shape of all inputs and outputs is the same
 assert inputs and outputs (types) match operation signature
 for i in stmt.shape
     inputs = {}
-    for j, input in stmt.args
+    for j, input in stmt.inputs
         inputs[j] = values[input][i]
     r = op(inputs)
     for j, output_name in stmt.outputs
@@ -126,6 +139,8 @@ for i in stmt.shape
 ### Native Operation
 
 Kind: `op.g`
+
+Reference: [statements/op.py](../interpreter/src/lira_interp/statements/op.py)
 
 Specifier: name of the native operation
 
@@ -137,6 +152,8 @@ Pseudocode: same as `op`, with `op` from the native set
 
 Kind: `env`
 
+Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py)
+
 Specifier: name of `EnvironmentFunction`
 
 Semantic: for each lane (in order) call environment function on given inputs
@@ -144,10 +161,10 @@ Semantic: for each lane (in order) call environment function on given inputs
 Pseudocode:
 ```
 assert shape of all inputs and outputs is the same
-assert inputs and outputs (types) match envirionment function signature
+assert inputs and outputs (types) match environment function signature
 for i in stmt.shape
     inputs = {}
-    for j, input in stmt.args
+    for j, input in stmt.inputs
         inputs[j] = values[input][i]
     r = env(inputs)
     for j, output_name in stmt.outputs
@@ -160,6 +177,8 @@ Note: usually it should be possible to process environments in parallel
 
 Kind: `cond.env`
 
+Reference: [statements/env.py](../interpreter/src/lira_interp/statements/env.py)
+
 Specifier: name of `EnvironmentFunction`
 
 Semantic: for each lane (in order) conditionally call environment function on given inputs or return default value
@@ -171,10 +190,10 @@ Semantic: for each lane (in order) conditionally call environment function on gi
 
 ```
 assert shape of all inputs and outputs is the same
-assert inputs and outputs (types) match envirionment function signature
+assert inputs and outputs (types) match environment function signature
 for i in stmt.shape
     inputs = {}
-    for j, input in stmt.args
+    for j, input in stmt.inputs
         inputs[j] = values[input][i]
     if cond[i]
         r = env(inputs)
@@ -188,7 +207,9 @@ for i in stmt.shape
 
 Kind: `const`
 
-Specifier: value (does not imply type by itself)
+Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py)
+
+Specifier: integer literal (decimal, `0x`/`0b` prefixes and a leading `-` are supported); the value is masked to the output width
 
 Semantic: create constant, implicitly replicates value
 
@@ -197,6 +218,8 @@ Pseudocode: `values[output] = [value for _ in shape]`
 ### Dynamic Constant
 
 Kind: `dyn_const`
+
+Reference: [statements/constants.py](../interpreter/src/lira_interp/statements/constants.py)
 
 Specifier: name of value to bind
 
@@ -210,17 +233,26 @@ Pseudocode: `values[output] = ctx.get_dyn_const(name)`
 
 Kind: `index`
 
+Reference: [statements/vectors/index.py](../interpreter/src/lira_interp/statements/vectors/index.py)
+
 Specifier: stride (non-negative integer)
 
-Semantic: create specific constant, necessary for sensible `Permutation`
+Semantic: create the lane index vector `[0, stride, 2*stride, ...]`, each lane masked to the output width
 
-Pseudocode: `values[output] = [i * stride for i in shape]`
+Pseudocode: `values[output] = [(i * stride) masked to width for i in shape]`
 
 ### Gather
 
 Kind: `gather`
 
+Reference: [statements/vectors/gather.py](../interpreter/src/lira_interp/statements/vectors/gather.py)
+
 Specifier: unused, should be `_`
+
+Semantic: per lane pick the source lane by index, or the default value if out of range
+- inputs: source, index, default
+- index shape equals statement shape
+- default type equals output type
 
 Pseudocode:
 ```
@@ -236,6 +268,8 @@ for i in stmt.shape
 
 Kind: `broadcast`
 
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+
 Specifier: unused, should be `_`
 
 Semantic: replicate scalar value to the statement shape
@@ -247,6 +281,8 @@ Pseudocode: `values[output] = [value for _ in shape]`
 ### Extract First
 
 Kind: `extract_first`
+
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
 
 Specifier: unused, should be `_`
 
@@ -260,6 +296,8 @@ Pseudocode: `values[output] = value[:shape]`
 
 Kind: `extend_zero`
 
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+
 Specifier: unused, should be `_`
 
 Semantic: extend vector with all-zero bitvectors
@@ -272,6 +310,8 @@ Pseudocode: `values[output] = value ++ [0 for _ in range(shape - value.shape)]`
 
 Kind: `extend_ones`
 
+Reference: [statements/vectors/reshape.py](../interpreter/src/lira_interp/statements/vectors/reshape.py)
+
 Specifier: unused, should be `_`
 
 Semantic: extend vector with all-one bitvectors
@@ -283,6 +323,8 @@ Pseudocode: `values[output] = value ++ [~0 for _ in range(shape - value.shape)]`
 ### Conditional Vector Insert
 
 Kind: `cvi`
+
+Reference: [statements/vectors/cvi.py](../interpreter/src/lira_interp/statements/vectors/cvi.py)
 
 Specifier: unused, should be `_`
 
@@ -305,6 +347,8 @@ for i in stmt.shape
 
 Kind: `fold.op`
 
+Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py)
+
 Specifier: name of `Operation`
 
 Semantic: repeatedly apply operation to a state and slices of the input vectors, return the final state
@@ -324,6 +368,8 @@ values[output] = state
 ### Scan
 
 Kind: `scan.op`
+
+Reference: [statements/vectors/scan_fold.py](../interpreter/src/lira_interp/statements/vectors/scan_fold.py)
 
 Specifier: name of `Operation`
 
@@ -345,21 +391,24 @@ for step in range(vector lanes / state lanes)
 
 Kind: `snippet`
 
+Reference: [statements/snippet.py](../interpreter/src/lira_interp/statements/snippet.py)
+
 Specifier: snippet name
 
-Semantic: executes given snippet
+Semantic: executes given snippet in the same context and state
+- statement inputs are bound to the snippet inputs
+- snippet outputs (ordered by their output ids) become the statement outputs
 
 Pseudocode:
 ```
-ctx_ = ctx.new(inputs=stmt.args)
-ctx_.execute(ctx.snippet(stmt.semantic))
-for i, output in stmt.outputs
-    values[output] = ctx_.get_output(i)
+values[stmt.outputs...] = execute(snippet.seq, ctx, state, stmt.inputs)
 ```
 
 ### System Register Read
 
 Kind: `sys_reg.read`
+
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
 
 Specifier: `REG` or `REG.field`
 
@@ -370,6 +419,8 @@ Pseudocode: `values[output] = ctx.{sr}.read(field)`
 ### Conditional System Register Read
 
 Kind: `cond.sys_reg.read`
+
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
 
 Specifier: `REG` or `REG.field`
 
@@ -382,6 +433,8 @@ Pseudocode: `values[output] = ctx.{sr}.read(field) if cond else fallback`
 
 Kind: `sys_reg.write`
 
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+
 Specifier: `REG` or `REG.field`
 
 Semantic: write value to system register or its field
@@ -393,6 +446,8 @@ Pseudocode: `ctx.{sr}.write(field, value)`
 
 Kind: `cond.sys_reg.write`
 
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+
 Specifier: `REG` or `REG.field`
 
 Semantic: conditionally write value to system register or its field
@@ -403,6 +458,8 @@ Pseudocode: `if cond: ctx.{sr}.write(field, value)`
 ### Conditional PC Read
 
 Kind: `cond.pc.read`
+
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
 
 Specifier: unused, should be `_`
 
@@ -416,6 +473,8 @@ Pseudocode: `values[output] = ctx.pc.read() if cond else fallback`
 
 Kind: `cond.pc.write`
 
+Reference: [tools/simulator.py](../interpreter/src/lira_interp/tools/simulator.py)
+
 Specifier: unused, should be `_`
 
 Semantic: conditionally write PC
@@ -428,6 +487,8 @@ Pseudocode: `if cond: ctx.pc.write(value)`
 
 Kind: `string`
 
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+
 Specifier: text
 
 Semantic: append literal text to the output string
@@ -437,6 +498,8 @@ Pseudocode: `ctx.output_string += specifier`
 ### Whitespace
 
 Kind: `whitespace`
+
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
 
 Specifier: unused, should be `_`
 
@@ -448,6 +511,8 @@ Pseudocode: `ctx.output_string += ' '`
 
 Kind: `dyn_string`
 
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
+
 Specifier: name of value to bind
 
 Semantic: append context-defined string to the output string
@@ -457,6 +522,8 @@ Pseudocode: `ctx.output_string += ctx.get_dyn_string(name)`
 ### Table String
 
 Kind: `table_str`
+
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
 
 Specifier: name of string table
 
@@ -468,6 +535,8 @@ Pseudocode: `ctx.output_string += ctx.{table}[index]`
 ### Format
 
 Kind: `format`
+
+Reference: [tools/formatter.py](../interpreter/src/lira_interp/tools/formatter.py)
 
 Specifier: format name, `dec` is the only supported one
 
