@@ -18,7 +18,6 @@ python3 -m pip install -e python/ -e interpreter/
 ```sh
 lira-interp run interpreter/examples/add.lira --inputs 8:3 8:4
 # output[0] = [7]
-# output[1] = [12]
 ```
 
 Inputs specify their bit width: `8:3` for a scalar or `'8:[1,2,3]'` for a
