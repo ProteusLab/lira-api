@@ -20,7 +20,7 @@ class SnippetIntegration(unittest.TestCase):
             return [args[0]]
         body = ir.StatementSeq([
             stmt("input", "0", outs=[("x", 8)]),
-            stmt("output", "_", ["x"]),
+            stmt("output", "0", ["x"]),
             stmt("env", "update", ["x"], [("y", 8)]),
         ])
         ctx = SimpleNamespace(dyn_consts={"N": BV(16, 1)}, ops={}, snippets={"body": body},
@@ -29,7 +29,7 @@ class SnippetIntegration(unittest.TestCase):
             stmt("const", "-1", outs=[("a", 8)]),
             stmt("dyn_const", "N", outs=[("b", 8)]),
             stmt("snippet", "body", ["a", "b"], [("r", 8)]),
-            stmt("output", "_", ["r", "b"]),
+            stmt("output", "0", ["r"]), stmt("output", "1", ["b"]),
         ])
         state = State()
         state.counter = 0
@@ -52,14 +52,33 @@ class SnippetIntegration(unittest.TestCase):
     def test_output_list_order_and_single_declaration(self):
         outputs = execute(Context({}), State(), ir.StatementSeq([
             stmt("input", "0", outs=[("value", 8)]), stmt("const", "9", outs=[("other", 8)]),
-            stmt("output", "_", ["other", "value", "other"]),
+            stmt("output", "0", ["other"]), stmt("output", "1", ["value"]), stmt("output", "2", ["other"]),
         ]), [Value(8, (BV(8, 7),))])
         self.assertEqual(outputs, [Value(8, (BV(8, 9),)), Value(8, (BV(8, 7),)), Value(8, (BV(8, 9),))])
-        self.assertEqual(execute(Context({}), State(), ir.StatementSeq([stmt("output", "_")])), [])
+
+    def test_multiple_outputs_by_id(self):
+        outputs = execute(Context({}), State(), ir.StatementSeq([
+            stmt("const", "9", outs=[("other", 8)]), stmt("const", "7", outs=[("value", 8)]),
+            stmt("output", "1", ["value"]), stmt("output", "0", ["other"]),
+        ]))
+        self.assertEqual(outputs, [Value(8, (BV(8, 9),)), Value(8, (BV(8, 7),))])
+
+    def test_output_errors(self):
         with self.assertRaises(ValueError):
-            execute(Context({}), State(), ir.StatementSeq([stmt("output", "_"), stmt("output", "_")]))
-        with self.assertRaisesRegex(ValueError, "specifier"):
-            execute(Context({}), State(), ir.StatementSeq([stmt("output", "0")]))
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "0", ["a"]), stmt("output", "0", ["a"]),
+            ]))
+        with self.assertRaises(ValueError):
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "0", ["a"]), stmt("output", "2", ["a"]),
+            ]))
+        with self.assertRaises(ValueError):
+            execute(Context({}), State(), ir.StatementSeq([
+                stmt("const", "9", outs=[("a", 8)]),
+                stmt("output", "-1", ["a"]),
+            ]))
 
 
 if __name__ == "__main__":

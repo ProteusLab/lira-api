@@ -29,7 +29,7 @@ def operation_sequence(name, widths, output_width, shape=1, kind="op.g"):
         *[stmt("input", str(i), outputs=[(f"a{i}", width)], shape=shape)
           for i, width in enumerate(widths)],
         stmt(kind, name, [f"a{i}" for i in range(len(widths))], [("r", output_width)], shape),
-        stmt("output", "_", ["r"]),
+        stmt("output", "0", ["r"]),
     ])
 
 
@@ -104,7 +104,7 @@ class InterpreterIntegration(unittest.TestCase):
             ctx.ops["custom"].inputs = [8]
             ctx.snippets["body"] = ir.StatementSeq([
                 stmt("input", "0", outputs=[("a0", 8)]), forbidden,
-                stmt("output", "_", ["a0"]),
+                stmt("output", "0", ["a0"]),
             ])
             with self.subTest(kind=forbidden.kind), self.assertRaises(AttributeError):
                 execute(ctx, State(), operation_sequence("custom", [8], 8, kind="op"), [value(8, 1)])
@@ -122,7 +122,7 @@ class InterpreterIntegration(unittest.TestCase):
             stmt("input", "1", outputs=[("fallback", 8)], shape=3),
             stmt("input", "2", outputs=[("arg", 8)], shape=3),
             stmt("cond.env", "effect", ["cond", "fallback", "arg"], [("r", 8)], 3),
-            stmt("output", "_", ["r"]),
+            stmt("output", "0", ["r"]),
         ])
         outputs = execute(ctx, state, seq, arguments)
         self.assertEqual(outputs[0], value(8, 2, 20, 4))
@@ -216,7 +216,7 @@ class InterpreterIntegration(unittest.TestCase):
         seq = ir.StatementSeq([
             stmt("input", "0", outputs=[("a", 8)]),
             stmt("example.identity", "_", ["a"], [("b", 8)]),
-            stmt("output", "_", ["b"]),
+            stmt("output", "0", ["b"]),
         ])
         arguments = [value(8, 42)]
         state = State()

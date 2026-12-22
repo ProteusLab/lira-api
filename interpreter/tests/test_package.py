@@ -40,7 +40,7 @@ assert not hasattr(interpreter, "prepare")
 3 8 a = input 0
 3 8 b = input 1
 3 8 sum = op.g add a b
-1 = output _ sum
+1 = output 0 sum
 """, encoding="utf-8")
             program = folder / "main.lira"
             program.write_text("""3 8 a = input 0
@@ -49,7 +49,8 @@ assert not hasattr(interpreter, "prepare")
 3 = debug.print dec sum
 1 8 scalar = input 2
 1 = debug.print dec scalar
-1 = output _ sum scalar
+1 = output 0 sum
+1 = output 1 scalar
 """, encoding="utf-8")
             arguments = ("-m", "lira_interp", "run", str(program), "--inputs",
                          "8:[1, 2, 0xff]", "8:[3,4,0]", "8:0xfe",
@@ -65,7 +66,7 @@ assert not hasattr(interpreter, "prepare")
     def test_debug_reports_invalid_inputs_and_programs(self):
         with TemporaryDirectory(dir=Path(__file__).parent) as directory:
             program = Path(directory) / "main.lira"
-            program.write_text("1 8 x = input 0\n1 = output _ x\n", encoding="utf-8")
+            program.write_text("1 8 x = input 0\n1 = output 0 x\n", encoding="utf-8")
             for token in ("8:[]", "0:1", "8:256", "8:[1,]", "42"):
                 with self.subTest(token=token):
                     result = self.run_python("-m", "lira_interp", "run", str(program),
@@ -97,7 +98,8 @@ assert not hasattr(interpreter, "prepare")
 1 = debug.print dec scalar
 3 8 vector = debug.scan dec
 3 = debug.print dec vector
-1 = output _ scalar vector
+1 = output 0 scalar
+1 = output 1 vector
 """, encoding="utf-8")
             command = ("-m", "lira_interp", "run", str(program))
             result = self.run_python(*command, stdin="-128\n[0, 127, -1]\n")
@@ -122,13 +124,13 @@ from lira_interp.statements import standard
 program = ir_ser_txt.deserialize_statement_seq('''
 1 8 x = const 42
 1 8 y = op identity x
-1 = output _ y
+1 = output 0 y
 ''')
 operation = arch.Operation('identity', [], [8], [8], semantic_func='body')
 for kind, statement in [('debug.print', '1 = debug.print dec x'),
                         ('debug.scan', '1 8 scanned = debug.scan dec')]:
     body = ir_ser_txt.deserialize_statement_seq(
-        '1 8 x = input 0\\n' + statement + '\\n1 = output _ x\\n')
+        '1 8 x = input 0\\n' + statement + '\\n1 = output 0 x\\n')
     context = DebugContext({}, {'identity': operation}, snippets={'body': body})
     try:
         execute(context, State(), program)

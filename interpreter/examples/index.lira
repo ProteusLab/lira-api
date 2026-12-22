@@ -7,4 +7,4 @@
 8 8 indices = index 1
 8 8 multiples = op.g mul steps indices
 8 = debug.print dec multiples
-= output _ multiples
+= output 0 multiples

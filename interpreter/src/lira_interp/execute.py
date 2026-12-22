@@ -10,7 +10,7 @@ from .utils.value import Value
 def execute(context: Context, state: State, stmts: ir.StatementSeq,
             inputs: Sequence[Value] = ()) -> list[Value]:
     values = {}
-    outputs = None
+    outputs = {}
     for raw in stmts:
         arguments = [values[name] for name in raw.inputs]
         lanes = resolve_shape(context, raw.shape)
@@ -25,12 +25,13 @@ def execute(context: Context, state: State, stmts: ir.StatementSeq,
                     raise ValueError("input slot must be nonnegative")
                 results = [inputs[slot]]
             else:
-                signature.require_counts(len(arguments), 0)
-                if raw.specifier != "_":
-                    raise ValueError("output requires specifier '_'")
-                if outputs is not None:
-                    raise ValueError("sequence must have at most one output statement")
-                outputs = arguments
+                signature.require_counts(1, 0)
+                slot = int(raw.specifier, 10)
+                if slot < 0:
+                    raise ValueError("output id must be nonnegative")
+                if slot in outputs:
+                    raise ValueError("duplicate output id")
+                outputs[slot] = arguments[0]
                 results = []
             signature.check_outputs(results)
         else:
@@ -41,4 +42,7 @@ def execute(context: Context, state: State, stmts: ir.StatementSeq,
             if name in values:
                 raise ValueError(f"value already defined: {name!r}")
             values[name] = result
-    return outputs if outputs is not None else []
+    ids = sorted(outputs)
+    if ids != list(range(len(ids))):
+        raise ValueError("output ids must be contiguous from 0")
+    return [outputs[slot] for slot in ids]
